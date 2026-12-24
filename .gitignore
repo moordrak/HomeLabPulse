@@ -3,6 +3,7 @@ __pycache__/
 venv/
 # ovo nikad ne ide u repozitorij
 *.env
+!primjer.env
 postavke.json
 lozinka.json
 povijest/
