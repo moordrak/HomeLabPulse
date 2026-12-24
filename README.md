@@ -13,14 +13,36 @@ Discord bot za kućne servere, s vlastitom web stranicom za postavke. Sučelje i
 
 ## Što treba
 
-- Debian 13, npr. Proxmox kontejner
+- Proxmox VE, Docker ili Debian 13
 - Discord bot i njegov token
-- Jellyfin server na kojem radi [Glances](https://github.com/nicolargo/glances) (`glances-docker.sh` ili `glances-linux.sh`)
+- Jellyfin server na kojem radi [Glances](https://github.com/nicolargo/glances) (`glances-docker.sh` ili `glances-linux.sh`, uz IP adresu tog servera)
 - HTTPS proxy, npr. Nginx Proxy Manager, koji vodi na port 8080. Stranica prima samo njegovu adresu.
 
 ## Instalacija
 
-U kontejneru, kao root, iz mape s ovim datotekama:
+### Proxmox
+
+U konzoli Proxmox hosta, kao root:
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/HomeLabPulse/main/proxmox.sh)"
+```
+
+Prozori te vode kroz sve: skripta napravi novi Debian 13 kontejner, pita za adrese i ključeve i pokrene bota.
+
+### Docker
+
+```bash
+git clone https://github.com/moordrak/HomeLabPulse.git && cd HomeLabPulse
+cp primjer.env .env    # upiši svoje
+docker compose up -d --build
+```
+
+`.env` vrijedi za prvo pokretanje, a poslije se sve mijenja na stranici. Kad Pulse proradi, iz njega obriši sve osim `PULSE_PROXY`. Nadogradnja: `git pull && docker compose up -d --build`.
+
+### Debian 13, ručno
+
+Kao root, iz mape s ovim datotekama:
 
 1. U `postavke.toml` upiši svoje adrese. Adrese `192.0.2.x` su samo primjeri.
 2. `bash instaliraj.sh` pita za adresu stroja i adresu proxyja.
@@ -28,11 +50,11 @@ U kontejneru, kao root, iz mape s ovim datotekama:
 4. `pulse-kljucevi` pita za Sonarr i Radarr ključ.
 5. `pulse-lozinka` postavlja lozinku za web stranicu.
 
-Ostalo se podešava na stranici. Za nadogradnju ponovno pokreni `bash instaliraj.sh`; postavke ostaju.
+Ostalo se podešava na stranici. Za nadogradnju ponovno pokreni `bash instaliraj.sh` iz nove verzije; postavke ostaju.
 
 ## Gdje su tajne
 
-Token i ključevi stoje samo na serveru, u `/etc/homelab-pulse/tajne.env`, koji čita samo root. Stranica ih može zamijeniti, ali ih nikad ne prikazuje.
+Token i ključevi stoje samo na serveru, u `/etc/homelab-pulse/tajne.env` (u Dockeru `/data/tajne.env`), koji čita samo root. Stranica ih može zamijeniti, ali ih nikad ne prikazuje.
 
 ## Testovi
 

@@ -444,7 +444,7 @@ class Klijent(discord.Client):
     async def close(self):
         if hasattr(self, "http_zahtjevi"):
             await self.http_zahtjevi.close()
-        if self.lokalno:
+        if hasattr(self, "http_lokalno"):  # s krivim tokenom bot stane prije nego što nastane
             await self.http_lokalno.close()
         await super().close()
 

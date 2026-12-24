@@ -144,7 +144,7 @@ def _provjeri(p):
         izlaz["novosti"] = {
             "kanal": _id(n["kanal"], "Kanal za najave"),
             "kanal_clanaka": _id(n["kanal_clanaka"], "Kanal za članke") if n.get("kanal_clanaka") else "",
-            "samo_mape": [_tekst(m, "Mapa", 200) for m in _popis(n.get("samo_mape", []), "Mape", 10)] or [""],
+            "samo_mape": [_tekst(m, "Mapa", 200) for m in _popis(n.get("samo_mape", []), "Mape", 10) if m != ""] or [""],
             "pocetno_sati": _broj(n.get("pocetno_sati", 0), "Početni sati", 0, 72),
             "kalendar": {"ukljuceno": bool(kal.get("ukljuceno", True)), "dana": _broj(kal.get("dana", 7), "Dana unaprijed", 1, 30),
                          "sat": _broj(kal.get("sat", 10), "Sat objave", 0, 23),

@@ -1,0 +1,16 @@
+services:
+  pulse:
+    build: .
+    image: homelab-pulse
+    container_name: homelab-pulse
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Europe/Zagreb}
+    ports:
+      - "8080:8080"  # web stranica, prima samo HTTPS proxy iz PULSE_PROXY
+      - "9102:9102"  # ovamo Sonarr, Radarr i router šalju obavijesti
+    volumes:
+      - pulse:/data
+volumes:
+  pulse:

@@ -19,6 +19,11 @@ class Test(unittest.TestCase):
         self.assertEqual(len(self.p["server"]), 2)
         self.assertEqual([r["ime"] for r in self.p["novosti"]["rss"]], ["FirstShowing", "TVLine"])
 
+    def test_bez_mapa(self):
+        self.p["novosti"]["samo_mape"] = []
+        p = pst.provjeri(self.p)
+        self.assertEqual((p["novosti"]["samo_mape"], pst.provjeri(p)), ([""], p))  # [""] = sve mape
+
     def test_kanal_clanaka(self):
         self.assertEqual(self.p["novosti"]["kanal_clanaka"], "")  # starije postavke ga nemaju
         self.p["novosti"]["kanal_clanaka"] = "abc"
