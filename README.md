@@ -37,3 +37,7 @@ Token i ključevi stoje samo na serveru, u `/etc/homelab-pulse/tajne.env`, koji 
 ## Testovi
 
 `python -m unittest`
+
+## Licenca
+
+[MIT](LICENSE)
