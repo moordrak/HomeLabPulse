@@ -2,6 +2,8 @@
 
 Discord bot za kućne servere, s vlastitom web stranicom za postavke. Sučelje i poruke su na hrvatskom.
 
+![Web stranica s pregledom servera](slike/stranica.png)
+
 ## Što radi
 
 - **Stanje servera:** jedna poruka koja se stalno osvježava, za Jellyfin servere (procesor, memorija, grafička, diskovi, tko gleda) i druge programe.
@@ -10,6 +12,10 @@ Discord bot za kućne servere, s vlastitom web stranicom za postavke. Sučelje i
 - **Obavijesti:** novi filmovi i serije, zapela preuzimanja, qBittorrent i NZBGet, alarmi, prijetnje i iskopčani portovi s UniFi routera.
 - **Zahtjevi:** `/film` i `/serija` šalju zahtjev u Seerr, a vlasnik ga odobrava u privatnoj poruci.
 - **Web stranica:** sve se podešava u pregledniku, uz lozinku i po želji kod iz autentikatora.
+
+![Prikaz poruka na Discordu](slike/discord.png)
+
+Podaci na slikama su izmišljeni.
 
 ## Što treba
 
@@ -29,6 +35,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/HomeLabPulse/ma
 ```
 
 Prozori te vode kroz sve: skripta napravi novi Debian 13 kontejner, pita za adrese i ključeve i pokrene bota.
+
+![Prozor instalacije i završni ispis](slike/instalacija.png)
 
 ### Docker
 
