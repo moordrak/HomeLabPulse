@@ -9,9 +9,9 @@ PAKET=${PULSE_PAKET:-https://github.com/moordrak/HomeLabPulse/archive/refs/heads
 NATRAG="Homelab Pulse  ·  instalacija na Proxmox VE"
 Z=$'\e[38;5;84m' P=$'\e[38;5;141m' C=$'\e[38;5;203m' S=$'\e[38;5;245m' B=$'\e[1m' N=$'\e[0m'
 export NEWT_COLORS='root=white,black window=white,black border=magenta,black title=brightmagenta,black
-textbox=white,black button=black,magenta compactbutton=white,black entry=white,blue
-listbox=white,black actlistbox=black,magenta actsellistbox=black,magenta sellistbox=white,black
-checkbox=white,black actcheckbox=black,magenta shadow=black,black roottext=brightmagenta,black'
+textbox=white,black button=white,magenta compactbutton=white,black entry=white,blue
+listbox=white,black actlistbox=white,magenta actsellistbox=white,magenta sellistbox=white,black
+checkbox=white,black actcheckbox=white,magenta shadow=black,black roottext=brightmagenta,black'
 
 CTID="" NAPRAVLJEN="" ZAPIS=$(mktemp) RADNA=$(mktemp -d)
 trap 'rm -rf "$RADNA"; tput cnorm 2>/dev/null' EXIT
@@ -85,7 +85,7 @@ slobodan() { ! pct config "$1" >/dev/null 2>&1 && ! qm config "$1" >/dev/null 2>
 
 predlozak() {
     pveam update || true  # bez osvježenog popisa može poslužiti i stari
-    PRED=$(pveam available --section system | awk '$2 ~ /^debian-13-standard/ {print $2}' | sort -V | tail -1)
+    PRED=$(pveam available --section system | awk -v a="_$(dpkg --print-architecture)." '$2 ~ /^debian-13-standard/ && index($2, a) {print $2}' | sort -V | tail -1)
     [[ -n $PRED ]] || { echo "Nema predloška za Debian 13"; return 1; }
     pveam list "$SPREM_PRED" | grep -qF "/$PRED" || pveam download "$SPREM_PRED" "$PRED" || return 1
     echo "$PRED" > "$RADNA/predlozak"
