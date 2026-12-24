@@ -1,0 +1,23 @@
+#!/bin/bash
+# Postavlja lozinku za web sučelje. Ništa se ne ispisuje; sprema se samo sažetak.
+# Ovdje se isključuje i kod s mobitela, npr. kad je mobitel izgubljen.
+set -e
+umask 077
+read -rsp "Nova lozinka (najmanje 10 znakova): " a; echo
+read -rsp "Ponovi lozinku: " b; echo
+[[ $a == "$b" ]] || { echo "Lozinke nisu iste. Ništa nije promijenjeno."; exit 1; }
+[[ ${#a} -ge 10 && ${#a} -le 200 ]] || { echo "Lozinka mora imati najmanje 10 znakova. Ništa nije promijenjeno."; exit 1; }
+F=/var/lib/pulse-web/lozinka.json
+k=n
+grep -q '"totp"' "$F" 2>/dev/null && read -rp "Isključiti i kod s mobitela? (d/N): " k
+printf %s "$a" | python3 -c '
+import hashlib, json, os, secrets, sys
+z = json.load(open(sys.argv[1], encoding="utf-8")) if os.path.exists(sys.argv[1]) else {}
+if sys.argv[2].lower() == "d":
+    z.pop("totp", None)
+sol = secrets.token_hex(16)
+print(json.dumps({**z, "sol": sol, "sazetak": hashlib.scrypt(sys.stdin.buffer.read(), salt=bytes.fromhex(sol), n=2**14, r=8, p=1).hex()}))' "$F" "$k" > "$F.tmp"
+chown pulseweb:pulseweb "$F.tmp"
+mv "$F.tmp" "$F"
+systemctl restart homelab-pulse-web
+echo "Lozinka je postavljena. Sve stare prijave su odjavljene."

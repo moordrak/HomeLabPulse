@@ -1,0 +1,7 @@
+[Unit]
+Description=Homelab Pulse: primijeni postavke iz web sučelja
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pulse-primijeni

@@ -1,0 +1,8 @@
+[Unit]
+Description=Homelab Pulse: čeka spremljene postavke iz web sučelja
+
+[Path]
+PathExists=/var/lib/pulse-web/zahtjev
+
+[Install]
+WantedBy=multi-user.target

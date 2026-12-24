@@ -1,0 +1,57 @@
+# Primjer: prije instalacije upiši svoje adrese, ili ih poslije promijeni na stranici.
+# ID kanala server-status: u Discordu desni klik na kanal > Copy Channel ID
+kanal_id = 0
+kategorija_id = 0  # kategorija s brojkama, 0 = bez nje: bot preuzme pet glasovnih kanala u njoj i upisuje brojke
+interval_s = 60
+promasaja_do_dojave = 3
+
+# Diskovi: putanja kako je vidi Glances = ime na kartici. Bez popisa se prikazuju svi.
+[[server]]
+ime = "Server1"
+jellyfin = "http://192.0.2.11:8096"
+glances = "http://192.0.2.11:61208"
+diskovi = { "/rootfs" = "sustav", "/rootfs/mnt/transcode" = "transkodiranje", "/rootfs/mnt/media" = "NAS" }
+mreza = "eth0"
+temperatura = "lokalno"  # server je virtualka bez senzora, a bot radi na istom računalu
+nvidia = "http://192.0.2.11:9202/metrics"
+
+[[server]]
+ime = "Server2"
+jellyfin = "http://192.0.2.12:8096"
+glances = "http://192.0.2.12:61208"
+diskovi = { "/" = "sustav", "/mnt/media" = "NAS" }
+mreza = "eth0"
+
+# Usluge za koje se gleda samo rade li: ime = adresa koja bez prijave vraća JSON
+[[grupa]]
+ime = "Programi"
+[grupa.usluge]
+Sonarr = "http://192.0.2.30:8989/ping"
+Radarr = "http://192.0.2.30:7878/ping"
+Seerr = "http://192.0.2.30:5055/api/v1/status"
+
+# Kanal uskoro: kalendar, a po želji i novi filmovi i epizode s prvog servera, i članci s RSS adresa
+[novosti]
+kanal = "000000000000000000"  # ID kanala za najave
+samo_mape = ["/mnt/media/"]  # kako ih vidi Jellyfin; tako "Just for you" biblioteke ne ulaze
+pocetno_sati = 24  # vrijedi samo prvi put: objavi i ono što je stiglo zadnja 24 sata
+
+# Uskoro na serveru: jednom dnevno ono što izlazi u idućih `dana`. Ključevi se upisuju naredbom pulse-kljucevi
+[novosti.kalendar]
+dana = 7
+sat = 10
+sonarr = "http://192.0.2.30:8989"
+radarr = "http://192.0.2.30:7878"
+
+# Za svaki portal jedan ovakav blok: najviše `najvise` članaka svakih `svakih_sati`
+[[novosti.rss]]
+ime = "FirstShowing"
+adresa = "https://www.firstshowing.net/feed/"
+najvise = 3
+svakih_sati = 24
+
+[[novosti.rss]]
+ime = "TVLine"
+adresa = "https://tvline.com/feed/"
+najvise = 3
+svakih_sati = 24

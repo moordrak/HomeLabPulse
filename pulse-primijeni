@@ -1,0 +1,45 @@
+#!/usr/bin/python3
+"""Pokreće systemd kao root: preuzme novi ključ iz web sučelja i ponovno pokrene bota. Ništa drugo stranica ne može tražiti."""
+import os
+import re
+import subprocess
+import sys
+import time
+
+MAPA = sys.argv[1] if len(sys.argv) > 1 else "/var/lib/pulse-web"
+TAJNE = sys.argv[2] if len(sys.argv) > 2 else "/etc/homelab-pulse/tajne.env"
+KLJUC = re.compile(r"(DISCORD_TOKEN|[A-Za-z0-9_]{1,20}_JELLYFIN_KEY|SONARR_API_KEY|RADARR_API_KEY|UNIFI_API_KEY|SEERR_API_KEY)=[A-Za-z0-9._+/=-]{20,120}\n?")
+
+
+def upisi_kljuc():
+    put = f"{MAPA}/kljuc.novi"
+    try:
+        # O_NOFOLLOW: datoteku piše drugi korisnik, pa poveznica na tuđu datoteku ne prolazi
+        with os.fdopen(os.open(put, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), encoding="ascii") as f:
+            redak = f.read(300)
+    except FileNotFoundError:
+        return
+    except (OSError, UnicodeDecodeError):
+        redak = ""
+    os.unlink(put)
+    if not (m := KLJUC.fullmatch(redak)):
+        print("Ključ nije u dobrom obliku, preskačem")
+        return
+    with open(TAJNE, encoding="utf-8") as f:
+        ostalo = [r for r in f.read().splitlines() if r and not r.startswith(m[1] + "=")]
+    fd = os.open(TAJNE + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join([*ostalo, redak.strip()]) + "\n")
+    os.replace(TAJNE + ".tmp", TAJNE)
+    print("Zamijenjen ključ", m[1])
+
+
+if __name__ == "__main__":
+    try:
+        os.unlink(f"{MAPA}/zahtjev")
+    except FileNotFoundError:
+        pass
+    upisi_kljuc()
+    if len(sys.argv) == 1:
+        subprocess.run(["systemctl", "restart", "homelab-pulse"], check=True)
+        time.sleep(1)

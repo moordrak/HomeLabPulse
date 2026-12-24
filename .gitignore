@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+venv/
+# ovo nikad ne ide u repozitorij
+*.env
+postavke.json
+lozinka.json
+povijest/
+kljuc.novi

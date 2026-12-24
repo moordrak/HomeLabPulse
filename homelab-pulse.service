@@ -1,0 +1,22 @@
+[Unit]
+Description=Homelab Pulse: stanje servera na Discordu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=homelab-pulse
+EnvironmentFile=/etc/homelab-pulse/tajne.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PULSE_CONFIG=/var/lib/pulse-web/postavke.json
+ExecStart=/opt/homelab-pulse/venv/bin/python -B /opt/homelab-pulse/pulse.py
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

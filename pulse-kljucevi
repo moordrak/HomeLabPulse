@@ -1,0 +1,17 @@
+#!/bin/bash
+# Upis API ključeva za kalendar. Ništa se ne ispisuje na ekran; ostale tajne ostaju kakve jesu.
+set -e
+umask 077
+F=/etc/homelab-pulse/tajne.env
+provjeri() { python3 -c 'import sys, urllib.request as u
+print(u.urlopen(u.Request(sys.argv[1] + "/api/v3/system/status", headers={"X-Api-Key": sys.stdin.read().strip()}), timeout=8).status)' "$1" 2>/dev/null <<< "$2" || true; }
+adresa() { python3 -c 'import json, sys; print(json.load(open("/var/lib/pulse-web/postavke.json"))["novosti"]["kalendar"][sys.argv[1]])' "$1"; }
+read -rsp "Sonarr API ključ: " s; echo
+read -rsp "Radarr API ključ: " r; echo
+[[ $s =~ ^[0-9a-zA-Z]{20,64}$ && $r =~ ^[0-9a-zA-Z]{20,64}$ ]] || { echo "Ključ nije u dobrom obliku. Ništa nije promijenjeno."; exit 1; }
+[[ $(provjeri "$(adresa sonarr)" "$s") == 200 ]] || { echo "Sonarr ne prihvaća ključ. Ništa nije promijenjeno."; exit 1; }
+[[ $(provjeri "$(adresa radarr)" "$r") == 200 ]] || { echo "Radarr ne prihvaća ključ. Ništa nije promijenjeno."; exit 1; }
+{ grep -vE '^(SONARR|RADARR)_API_KEY=' "$F"; printf 'SONARR_API_KEY=%s\nRADARR_API_KEY=%s\n' "$s" "$r"; } > "$F.tmp"
+mv "$F.tmp" "$F"
+systemctl restart homelab-pulse
+echo "Oba ključa rade. Bot je ponovno pokrenut."

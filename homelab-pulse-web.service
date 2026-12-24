@@ -1,0 +1,23 @@
+[Unit]
+Description=Homelab Pulse: web sučelje
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pulseweb
+Environment=PYTHONUNBUFFERED=1
+Environment=PULSE_WEB_MAPA=/var/lib/pulse-web
+# PULSE_WEB_HOST i PULSE_WEB_DOPUSTENI; upisuje ih instaliraj.sh
+EnvironmentFile=/etc/homelab-pulse/web.env
+ExecStart=/opt/homelab-pulse/venv/bin/python -B /opt/homelab-pulse/web.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pulse-web
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

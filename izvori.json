@@ -1,0 +1,26 @@
+{
+  "Filmovi": {
+    "FirstShowing": "https://www.firstshowing.net/feed/",
+    "Variety Film": "https://variety.com/v/film/feed/",
+    "Deadline Film": "https://deadline.com/v/film/feed/",
+    "SlashFilm": "https://www.slashfilm.com/feed/",
+    "IndieWire": "https://www.indiewire.com/feed/",
+    "Hollywood Reporter Film": "https://www.hollywoodreporter.com/c/movies/feed/"
+  },
+  "Serije": {
+    "TVLine": "https://tvline.com/feed/",
+    "Variety TV": "https://variety.com/v/tv/feed/",
+    "Deadline TV": "https://deadline.com/v/tv/feed/",
+    "Hollywood Reporter TV": "https://www.hollywoodreporter.com/c/tv/feed/",
+    "TV Insider": "https://www.tvinsider.com/feed/"
+  },
+  "Filmovi i serije": {
+    "Collider": "https://collider.com/feed/",
+    "Screen Rant": "https://screenrant.com/feed/movie-news/"
+  },
+  "Hrvatski": {
+    "Ziher": "https://www.ziher.hr/feed/",
+    "Ravno do dna": "https://ravnododna.com/feed/",
+    "24sata Show": "https://www.24sata.hr/feeds/show.xml"
+  }
+}

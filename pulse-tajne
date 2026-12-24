@@ -1,0 +1,25 @@
+#!/bin/bash
+# Upis tajni. Ništa se ne ispisuje na ekran; datoteku čita samo root.
+set -e
+umask 077
+F=/etc/homelab-pulse/tajne.env
+read -rp  "ID kanala server-status: " kanal
+[[ $kanal =~ ^[0-9]{15,21}$ ]] || { echo "ID kanala mora biti samo broj."; exit 1; }
+read -rsp "Discord token bota: " token; echo
+[[ -n $token ]] || { echo "Token je obavezan."; exit 1; }
+printf 'DISCORD_TOKEN=%s\n' "$token" > "$F.tmp"
+for ime in $(python3 -c 'import json; print(*(s["ime"] for s in json.load(open("/var/lib/pulse-web/postavke.json", encoding="utf-8"))["server"]))'); do
+    read -rsp "$ime, Jellyfin API ključ: " k; echo
+    [[ -n $k ]] || { echo "Ključ je obavezan. Ništa nije promijenjeno."; rm -f "$F.tmp"; exit 1; }
+    printf '%s_JELLYFIN_KEY=%s\n' "$ime" "$k" >> "$F.tmp"
+done
+[ -f "$F" ] && grep -E '^(SONARR|RADARR|UNIFI|SEERR)_API_KEY=' "$F" >> "$F.tmp" || true
+mv "$F.tmp" "$F"
+runuser -u pulseweb -- python3 -c 'import json, sys
+p = "/var/lib/pulse-web/postavke.json"
+d = json.load(open(p, encoding="utf-8")); d["kanal_id"] = sys.argv[1]
+json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)' "$kanal"
+systemctl enable -q homelab-pulse
+systemctl restart homelab-pulse
+sleep 8
+systemctl --no-pager -l status homelab-pulse | tail -15
