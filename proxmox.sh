@@ -124,12 +124,12 @@ postavke() {
 }
 instaliraj() { u_ct bash -c 'cd /root/pulse && bash instaliraj.sh' && u_ct test -f /var/lib/pulse-web/postavke.json; }
 # tajne idu kroz cijev: ne vide se u popisu procesa i ne zapisuju se na disk hosta
-upisi_tajne() { printf '%s\n' "$KANAL" "$TOKEN" "${S_KLJUC[@]}" | pct exec "$CTID" -- pulse-tajne; }
-upisi_lozinku() { printf '%s\n' "$LOZINKA" "$LOZINKA" | pct exec "$CTID" -- pulse-lozinka; }
+upisi_tajne() { printf '%s\n' "$KANAL" "$TOKEN" "${S_KLJUC[@]}" | pct exec "$CTID" -- /usr/local/sbin/pulse-tajne; }
+upisi_lozinku() { printf '%s\n' "$LOZINKA" "$LOZINKA" | pct exec "$CTID" -- /usr/local/sbin/pulse-lozinka; }
 provjeri() {
-    for _ in {1..10}; do u_ct systemctl is-active homelab-pulse homelab-pulse-web && return 0; sleep 2; done
-    u_ct journalctl -u homelab-pulse -n 15 --no-pager; return 1
+    sleep 3; u_ct systemctl is-active homelab-pulse || { u_ct journalctl -u homelab-pulse -n 15 --no-pager; return 1; }
 }
+stranica_radi() { for _ in {1..10}; do u_ct systemctl is-active homelab-pulse-web && return 0; sleep 1; done; return 1; }
 
 # ---------- provjere
 [[ $EUID -eq 0 ]] || { echo "Pokreni kao root u konzoli Proxmox hosta."; exit 1; }
@@ -187,7 +187,11 @@ while :; do
     [[ $LOZINKA == "$POTVRDA" ]] && break
     poruka "Provjeri upis" "Lozinke nisu iste." 8
 done
-tajna TOKEN "Discord" "Token bota (Developer Portal, Bot, Reset Token):" '^[A-Za-z0-9._-]{50,120}$' "To ne izgleda kao token bota."
+while :; do
+    tajna TOKEN "Discord" "Token bota (Developer Portal, Bot, Reset Token):" '^[A-Za-z0-9._-]{50,120}$' "To ne izgleda kao token bota."
+    printf 'Authorization: Bot %s\n' "$TOKEN" | curl -fsS -m 8 -H @- -o /dev/null https://discord.com/api/v10/users/@me 2>/dev/null && break
+    pitaj "Discord" "Discord nije prihvatio token. Svejedno nastaviti? Token se može zamijeniti i poslije, na stranici s postavkama." --defaultno && break
+done
 upis KANAL "Discord" "ID kanala za stanje servera.
 
 U Discordu uključi Developer Mode, pa desni klik na kanal i Copy Channel ID:" "" "$BROJ" "ID kanala je broj od 15 do 21 znamenke."
@@ -237,13 +241,15 @@ korak "Početne postavke" postavke
 korak "Instalacija (minuta-dvije)" instaliraj
 korak "Upis ključeva i pokretanje bota" upisi_tajne
 korak "Lozinka za web stranicu" upisi_lozinku
-korak "Provjera" provjeri
+korak "Web stranica" stranica_radi
+BOT_RADI=; provjeri >> "$ZAPIS" 2>&1 && BOT_RADI=1
 u_ct rm -rf /root/pulse
 unset TOKEN LOZINKA POTVRDA S_KLJUC
 
 ADRESA=$(u_ct hostname -I | awk '{print $1}')
-rm -f "$ZAPIS"
-printf '\n  %s%sGotovo.%s Bot radi u kontejneru %s.\n\n' "$Z" "$B" "$N" "$CTID"
+printf '\n  %s%sGotovo.%s Homelab Pulse je u kontejneru %s.\n\n' "$Z" "$B" "$N" "$CTID"
+if [[ -n $BOT_RADI ]]; then rm -f "$ZAPIS"
+else printf '  %sBot se nije spojio na Discord.%s Najčešće je kriv token: zamijeni ga na stranici, kartica Postavke.\n  Zapis: %s\n\n' "$C" "$N" "$ZAPIS"; fi
 printf '  Još napravi:\n'
 printf '   1. U svom HTTPS proxyju dodaj adresu koja vodi na %shttp://%s:8080%s\n' "$P" "$ADRESA" "$N"
 printf '   2. Otvori tu https adresu i prijavi se lozinkom iz ove instalacije.\n'
