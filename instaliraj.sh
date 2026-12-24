@@ -5,8 +5,9 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 O=/opt/homelab-pulse W=/var/lib/pulse-web
 install -d -m 755 $O $O/web /etc/homelab-pulse
 if [ ! -x $O/venv/bin/python ]; then
-    apt-get update -qq
-    apt-get -y -qq install --no-install-recommends python3-venv >/dev/null
+    # svjež Debian nakon paljenja sam osvježava pakete i drži ih zaključane, pa pričekaj do 5 minuta
+    for i in {1..60}; do apt-get update -qq && break; [ $i -lt 60 ]; sleep 5; done
+    apt-get -y -qq -o DPkg::Lock::Timeout=300 install --no-install-recommends python3-venv >/dev/null
     python3 -m venv $O/venv
     $O/venv/bin/pip install -q discord.py==2.7.1
 fi
