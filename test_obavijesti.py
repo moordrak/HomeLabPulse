@@ -173,7 +173,7 @@ class Test(unittest.IsolatedAsyncioTestCase):
                 return "server1.lan.example", [], [ip]
             raise OSError
         with mock.patch("obavijesti.socket.gethostbyaddr", dns):
-            self.assertEqual(await imena_adresa(["10.0.0.1", "10.0.0.2", "televizor 40:4e"]), {"10.0.0.1": "server1"})
+            self.assertEqual(await imena_adresa(["10.0.0.1", "10.0.0.2", "televizor aa:bb"]), {"10.0.0.1": "server1"})
 
     def test_puno_prijetnji_stane_u_poruku(self):
         p = [{"title": "Blocked", "message": f"from 1.2.3.{i} to b has been blocked", "vise": {"signature": "x" * 200, "policyName": "y" * 200}} for i in range(40)]
