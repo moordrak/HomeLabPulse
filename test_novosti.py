@@ -176,6 +176,23 @@ class Test(unittest.IsolatedAsyncioTestCase):
                             {"SONARR_API_KEY": "s", "RADARR_API_KEY": "s"} if tajne is None else tajne)
         return await b.kalendar(self.http, self.kanal, datetime(2026, 12, dan, sat).astimezone(), proba)
 
+    async def test_uskoro_navodi_sve_i_ne_ponavlja(self):
+        self.kal["son"] = [self.ep(1, 25, seriesId=n, series={"title": f"S{n}", "overview": "Opis", "images": []}) for n in range(23)]
+        posalji = self.kanal.send
+
+        async def jednom(**k):
+            await posalji(**k)
+            self.kanal.kvar = True
+        self.kanal.send = jednom
+        with self.assertRaises(RuntimeError):
+            await self.kal_krug()
+        self.kanal.kvar, self.kanal.send = False, posalji
+        await self.kal_krug()
+        self.assertEqual([len(p[1]) for p in self.kanal.poslano], [10, 10, 3])
+        self.assertEqual(len({k.title for p in self.kanal.poslano for k in p[1]}), 23)
+        await self.kal_krug()
+        self.assertEqual(len(self.kanal.poslano), 3)
+
     def ep(self, n, dan, sezona=2, **k):
         return {"seriesId": 5, "seasonNumber": sezona, "episodeNumber": n, "title": f"Ep {n}", "overview": "Opis ep",
                 "airDateUtc": f"2026-12-{dan}T12:00:00Z", "hasFile": False,

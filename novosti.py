@@ -16,7 +16,6 @@ import discord
 
 log = logging.getLogger("novosti")
 PRICEKAJ = timedelta(minutes=15)  # da Jellyfin stigne preuzeti opis, a sezona se skupi u jednu objavu
-NAJVISE_KARTICA = 9  # Discord dopušta 10 po poruci, deseta je popis ostalih
 DUGO = aiohttp.ClientTimeout(total=90)
 
 
@@ -284,19 +283,21 @@ class Novosti:
         sve = [x for x in sve if not any(i in x[2].casefold() for i in izostavi)]
         najavljeno = [] if proba else self.vidjeno.get("kalendar", [])
         nove = sorted((x for x in sve if set(x[0]) - set(najavljeno)), key=lambda x: (x[1], x[2]))
-        if nove:
-            kartice = []
-            for _, d, naslov, tekst, opis, slika in nove[:NAJVISE_KARTICA]:
-                e = discord.Embed(title=naslov[:250], colour=0xF1C40F,
-                                  description=f"**{datum(d)}** · {tekst[:300]}\n{skrati(opis, 300)}".strip())
-                kartice.append(e.set_thumbnail(url=slika) if slika else e)
-            if ostalo := nove[NAJVISE_KARTICA:]:
-                popis = "\n".join(f"{datum(x[1])} · {x[2]}" for x in ostalo)
-                kartice.append(discord.Embed(title=f"I još {len(ostalo)}", description=popis[:1500], colour=0xF1C40F))
-            await kanal.send(content="**Uskoro na serveru**" + (" (proba)" if proba else ""), embeds=kartice)
+        kartice = []
+        for _, d, naslov, tekst, opis, slika in nove:
+            e = discord.Embed(title=naslov[:250], colour=0xF1C40F,
+                              description=f"**{datum(d)}** · {tekst[:300]}\n{skrati(opis, 300)}".strip())
+            kartice.append(e.set_thumbnail(url=slika) if slika else e)
+        red = iter(nove)
+        for prva, poruka in enumerate(u_poruke(kartice)):
+            await kanal.send(content=None if prva else "**Uskoro na serveru**" + (" (proba)" if proba else ""), embeds=poruka)
+            poslano = [i for _ in poruka for i in next(red)[0]]
+            if not proba:  # nakon svake poruke, da se ne ponovi ako iduća ne prođe
+                najavljeno = (najavljeno + [i for i in poslano if i not in najavljeno])[-3000:]
+                self.vidjeno["kalendar"] = najavljeno
+                self.spremi()
         if proba:
             return len(nove)
-        self.vidjeno["kalendar"] = (najavljeno + [i for x in nove for i in x[0] if i not in najavljeno])[-3000:]
         self.vidjeno["kalendar_dan"] = str(danas)
         self.spremi()
 
