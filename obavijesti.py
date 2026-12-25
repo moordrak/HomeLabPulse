@@ -177,18 +177,30 @@ def trajanje(s):
     return f"{int(s // 3600)} h {int(s % 3600 // 60)} min" if s < 86400 else "više od dana"
 
 
-def redak_uzivo(t):
+def redak_uzivo(t, kratko=False):
     puno = min(10, int(t["progress"] * 10))
     stanje = STANJA.get(t["state"], "raspakiravanje i provjera" if t["state"].isupper() else t["state"])
     brzina, ostalo = t.get("dlspeed") or 0, t["size"] * (1 - t["progress"])
     dijelovi = [f"{int(t['progress'] * 100)} %", velicina(t["size"]) if t["size"] > 0 else "", stanje]
     if brzina > 0 and t["size"] > 0:
         dijelovi += [f"{velicina(brzina)}/s", f"još {trajanje(ostalo / brzina)}"]
+    if kratko:
+        return f"**{cisto(t['name'], 40)}** " + " · ".join(x for x in (dijelovi[0], stanje, *dijelovi[4:]) if x)
     return f"**{cisto(t['name'], 70)}**\n{'▰' * puno}{'▱' * (10 - puno)} " + " · ".join(x for x in dijelovi if x)
 
 
 def kartica_uzivo(izvori):
-    """izvori = [(ime, popis u tijeku ili None ako ne odgovara, ukupna brzina)]"""
+    """izvori = [(ime, popis u tijeku ili None ako ne odgovara, ukupna brzina)]
+    Prikazuje sve. Discord prima najviše 6000 znakova u poruci, pa dugačak popis ide u kratke retke, a tek ono što ni tako ne stane u „i još“."""
+    najvise = max((len(p) for _, p, _ in izvori if p), default=0)
+    for kratko, koliko in ((False, najvise), *((True, n) for n in range(najvise, 0, -1))):
+        e = slozi_uzivo(izvori, kratko, koliko)
+        if len(e) <= 5800 and len(e.fields) <= 25:
+            break
+    return e
+
+
+def slozi_uzivo(izvori, kratko, koliko):
     e = discord.Embed(title="⏬ Skidalica uživo", colour=0x3498DB)
     miruje = [ime for ime, p, _ in izvori if p == []]
     for ime, popis, brzina in izvori:
@@ -196,8 +208,16 @@ def kartica_uzivo(izvori):
             e.add_field(name=ime, value="🔴 ne odgovara", inline=False)
         elif popis:
             popis = sorted(popis, key=lambda t: (-(t.get("dlspeed") or 0), -t["progress"]))
-            redci = [redak_uzivo(t) for t in popis[:5]] + ([f"… i još {len(popis) - 5}"] if len(popis) > 5 else [])
-            e.add_field(name=ime + (f" · {velicina(brzina)}/s" if brzina else ""), value="\n".join(redci)[:1024], inline=False)
+            redci = [redak_uzivo(t, kratko) for t in popis[:koliko]] + ([f"… i još {len(popis) - koliko}"] if len(popis) > koliko else [])
+            dijelovi = [redci[0]]
+            for r in redci[1:]:  # jedno polje prima najviše 1024 znaka
+                if len(dijelovi[-1]) + len(r) < 1000:
+                    dijelovi[-1] += "\n" + r
+                else:
+                    dijelovi.append(r)
+            for i, d in enumerate(dijelovi):
+                e.add_field(name="\u200b" if i else ime + (f" · {len(popis)}" if len(popis) > 1 else "") + (f" · {velicina(brzina)}/s" if brzina else ""),
+                            value=d, inline=False)
     if miruje:
         e.description = ("Trenutačno se ništa ne skida." if len(miruje) == len(izvori) else "") or None
         e.set_footer(text="Miruje: " + ", ".join(miruje))

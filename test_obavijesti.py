@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import aiohttp
 from aiohttp import web
 
-from obavijesti import imena_adresa, Obavijesti, novo_na_seedboxu, sazetak_prijetnji, velicina, zapelo
+from obavijesti import kartica_uzivo, imena_adresa, Obavijesti, novo_na_seedboxu, sazetak_prijetnji, velicina, zapelo
 from postavke import JAVI
 
 T = 1_800_000_000
@@ -285,6 +285,22 @@ class Test(unittest.IsolatedAsyncioTestCase):
         self.on["skidanje"]["ukljuceno"] = False
         await self.krug(T + 90)
         self.assertEqual([e.title for e in self.k.poruke.values()], ["✅ Preuzeto"])
+
+    def test_uzivo_prikaze_sve(self):
+        def popis(n):
+            return [{"name": f"Serija.{i:03}.S01E01.1080p.WEB-DL.DDP5.1.H.264-" + "GRUPA" * 9, "progress": .5, "size": 2 * 10**9,
+                     "dlspeed": 10**6, "state": "downloading"} for i in range(n)]
+        for n, puno in ((16, True), (40, True), (60, True), (400, False)):
+            e = kartica_uzivo([("seedbox01", popis(n), 10**6), ("NZBGet", popis(3), 0), ("seedbox02", None, 0), ("seedbox03", [], 0)])
+            sve = "\n".join(f.value for f in e.fields)
+            self.assertLessEqual(len(e), 6000)
+            self.assertLessEqual(len(e.fields), 25)
+            self.assertLessEqual(max(len(f.value) for f in e.fields), 1024)
+            self.assertEqual("i još" in sve, not puno, n)
+            if puno:
+                self.assertEqual(sve.count("**Serija."), n + 3)
+            self.assertEqual("▰" in sve, n <= 40)
+        self.assertEqual(e.fields[0].name, "seedbox01 · 400 · 1,0 MB/s")
 
     def test_seedbox_nepotpun_popis(self):
         s, t = {}, self.torrent("a")
