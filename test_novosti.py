@@ -133,13 +133,32 @@ class Test(unittest.IsolatedAsyncioTestCase):
         await self.jf(SADA + timedelta(minutes=20))
         self.assertEqual(len(self.kanal.poslano), 1)
 
-    async def test_mnogo_filmova_je_jedna_poruka(self):
+    async def test_svaki_film_ima_karticu(self):
         await self.jf()
-        self.slike = False
-        self.stavke += [film(f"F{i}", prije(hours=1)) for i in range(40)]
+        self.stavke += [film(f"F{i}", prije(hours=1), Overview="Dug opis " * 60) for i in range(40)]
         await self.jf()
-        (_, kartice, slike), = self.kanal.poslano
-        self.assertEqual((len(kartice), kartice[-1].title, len(slike)), (10, "I još 31", 0))
+        self.assertEqual([p[0] for p in self.kanal.poslano], ["**Novo na serveru**"] + [None] * (len(self.kanal.poslano) - 1))
+        self.assertEqual(sorted(k.title for p in self.kanal.poslano for k in p[1]), sorted(f"🎬 F{i} (2026)" for i in range(40)))
+        for _, kartice, slike in self.kanal.poslano:
+            self.assertLessEqual(len(kartice), 10)
+            self.assertLessEqual(sum(map(len, kartice)), 6000)
+            self.assertEqual([k.thumbnail.url for k in kartice], [f"attachment://{s.filename}" for s in slike])
+
+    async def test_kvar_usred_objave_ne_ponavlja_poslano(self):
+        await self.jf()
+        self.stavke += [film(f"F{i}", prije(hours=1)) for i in range(13)]
+        posalji = self.kanal.send
+
+        async def jednom(**k):
+            await posalji(**k)
+            self.kanal.kvar = True
+        self.kanal.send = jednom
+        with self.assertRaises(RuntimeError):
+            await self.jf()
+        self.kanal.kvar, self.kanal.send = False, posalji
+        await self.jf()
+        self.assertEqual([len(p[1]) for p in self.kanal.poslano], [10, 3])
+        self.assertEqual(len({k.title for p in self.kanal.poslano for k in p[1]}), 13)
 
     async def test_neuspjela_objava_se_ponavlja(self):
         await self.jf()

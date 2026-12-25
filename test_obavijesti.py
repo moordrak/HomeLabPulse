@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import aiohttp
 from aiohttp import web
 
-from obavijesti import kartica_uzivo, imena_adresa, Obavijesti, novo_na_seedboxu, sazetak_prijetnji, velicina, zapelo
+from obavijesti import kartica_uzivo, kartice, imena_adresa, Obavijesti, novo_na_seedboxu, sazetak_prijetnji, velicina, zapelo
 from postavke import JAVI
 
 T = 1_800_000_000
@@ -285,6 +285,11 @@ class Test(unittest.IsolatedAsyncioTestCase):
         self.on["skidanje"]["ukljuceno"] = False
         await self.krug(T + 90)
         self.assertEqual([e.title for e in self.k.poruke.values()], ["✅ Preuzeto"])
+
+    def test_popis_navodi_sve(self):
+        k = kartice("radarr", [{"vrsta": "stiglo", "naslov": f"Film broj {i:03} s dugim imenom (2026)", "opis": "", "epizode": []} for i in range(200)])
+        self.assertEqual(sum(x.description.count("Film broj") for x in k), 200)
+        self.assertLessEqual(max(len(x.description) for x in k), 4096)
 
     def test_uzivo_prikaze_sve(self):
         def popis(n):

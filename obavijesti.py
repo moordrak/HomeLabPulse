@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import discord
 from aiohttp import web
 
-from novosti import rasponi
+from novosti import rasponi, u_poruke
 
 log = logging.getLogger("obavijesti")
 ZASTOJ_SVAKIH = 600
@@ -278,10 +278,13 @@ def kartice(ime, dogadaji):
             dijelovi = [f"**{cisto(naslov, 150)}**" if naslov else "",
                         f"sezona {sezona}, {'epizoda' if len(ep) == 1 else 'epizode'} {rasponi(ep)}" if ep else "", cisto(opis, 300)]
             popis.append(" · ".join(x for x in dijelovi if x))
-        if len(popis) > 15:
-            popis = popis[:15] + [f"… i još {len(popis) - 15}"]
         znak, tekst, boja = IZGLED[vrsta]
-        izlaz.append(discord.Embed(title=f"{znak} {ime.capitalize()}: {tekst}", description="\n".join(x for x in popis if x)[:4000] or None, colour=boja))
+        dijelovi = [""]
+        for x in filter(None, popis):  # opis kartice prima 4096 znakova, ostatak ide u iduću
+            if len(dijelovi[-1]) + len(x) > 4000:
+                dijelovi.append("")
+            dijelovi[-1] += ("\n" if dijelovi[-1] else "") + x
+        izlaz += [discord.Embed(title=f"{znak} {ime.capitalize()}: {tekst}", description=o or None, colour=boja) for o in dijelovi]
     return izlaz
 
 
@@ -491,7 +494,8 @@ class Obavijesti:
         idu = [z for z in red if not (cekaj and z["vrsta"] in skupne)]
         if idu:
             kanal = await self.dohvati(self.postavke[ime]["kanal"])
-            await kanal.send(embeds=kartice(ime, idu))
+            for poruka in u_poruke(kartice(ime, idu)):
+                await kanal.send(embeds=poruka)
             self.p[ime] = [z for z in self.p.get(ime, []) if not any(z is x for x in idu)]  # novo je moglo stići tijekom slanja
             self.spremi()
 

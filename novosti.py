@@ -30,6 +30,17 @@ def kljucevi(i):
     return k
 
 
+def u_poruke(kartice):
+    """Discord prima najviše 10 kartica i 6000 znakova po poruci, pa se dugačak popis dijeli na više poruka."""
+    poruke = []
+    for k in kartice:
+        if poruke and len(poruke[-1]) < 10 and sum(map(len, poruke[-1])) + len(k) <= 5800:
+            poruke[-1].append(k)
+        else:
+            poruke.append([k])
+    return poruke
+
+
 def rasponi(brojevi):
     """[1, 2, 3, 5] -> "1–3, 5" """
     dijelovi = []
@@ -216,25 +227,32 @@ class Novosti:
             if not grupe or (vrsta in kanali and not kanali[vrsta]):
                 continue  # kanal trenutačno ne radi: pokušaj opet idući krug
             if vrsta in kanali:
-                await self.objavi(http, kanali[vrsta], grupe)
-            vidjeno = vidjeno.union(*(kljucevi(i) for g in grupe for i in g))
-            self.vidjeno["jellyfin"] = sorted(vidjeno)
-            self.spremi()
+                async for poslano in self.objavi(http, kanali[vrsta], grupe):
+                    vidjeno = self.zapamti(vidjeno, poslano)  # nakon svake poruke, da se ne ponovi ako iduća ne prođe
+            vidjeno = self.zapamti(vidjeno, grupe)
+
+    def zapamti(self, vidjeno, grupe):
+        vidjeno = vidjeno.union(*(kljucevi(i) for g in grupe for i in g))
+        self.vidjeno["jellyfin"] = sorted(vidjeno)
+        self.spremi()
+        return vidjeno
 
     async def objavi(self, http, kanal, grupe):
-        kartice, slike = [], []
-        for n, g in enumerate(grupe[:NAJVISE_KARTICA]):
+        """Svaki naslov dobije svoju karticu. Vraća grupe iz svake poslane poruke."""
+        kartice = []
+        for g in grupe:
             naslov, tekst, opis = opis_grupe(g)
-            e = discord.Embed(title=naslov[:250], colour=0xAA5CC3,
-                              description=f"**{tekst[:300]}**\n{skrati(opis, 300)}".strip())
-            if slika := await self.slika(http, g[0].get("SeriesId") or g[0]["Id"]):
-                slike.append(discord.File(io.BytesIO(slika), f"slika{n}.jpg"))
-                e.set_thumbnail(url=f"attachment://slika{n}.jpg")
-            kartice.append(e)
-        if ostale := grupe[NAJVISE_KARTICA:]:
-            popis = "\n".join(" · ".join(opis_grupe(g)[:2]) for g in ostale)
-            kartice.append(discord.Embed(title=f"I još {len(ostale)}", description=popis[:1500], colour=0xAA5CC3))
-        await kanal.send(content="**Novo na serveru**", embeds=kartice, files=slike)
+            kartice.append(discord.Embed(title=naslov[:250], colour=0xAA5CC3,
+                                         description=f"**{tekst[:300]}**\n{skrati(opis, 300)}".strip()))
+        red = iter(grupe)
+        for prva, poruka in enumerate(u_poruke(kartice)):
+            dio, slike = [next(red) for _ in poruka], []
+            for n, (g, e) in enumerate(zip(dio, poruka)):
+                if slika := await self.slika(http, g[0].get("SeriesId") or g[0]["Id"]):
+                    slike.append(discord.File(io.BytesIO(slika), f"slika{n}.jpg"))
+                    e.set_thumbnail(url=f"attachment://slika{n}.jpg")
+            await kanal.send(content=None if prva else "**Novo na serveru**", embeds=poruka, files=slike)
+            yield dio
 
     async def kalendar(self, http, kanal, sada=None, proba=False):
         """Proba objavljuje sve što je u kalendaru, bez pamćenja, i vraća broj naslova."""
