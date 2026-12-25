@@ -16,6 +16,8 @@ import discord
 from discord import app_commands
 from yarl import URL
 
+from novosti import u_poruke
+
 log = logging.getLogger("zahtjevi")
 ZLATNA, ZELENA, CRVENA, SIVA = 0xFFB84D, 0x2ECC71, 0xE74C3C, 0x95A5A6
 TJEDAN = 7 * 86400
@@ -272,6 +274,8 @@ def gumbi(*popis):
 
 
 class Zahtjevi:
+    gledatelji = None  # upisuje ga pulse.py
+
     def __init__(self, klijent, http, postavke, kljuc, putanja):
         self.klijent, self.o, self.putanja = klijent, postavke, Path(putanja)
         self.seerr = Seerr(http, postavke["seerr"], kljuc) if kljuc else None
@@ -314,6 +318,15 @@ class Zahtjevi:
                 await i.followup.send("Veza je uklonjena." if bio else "Taj član nije ni bio povezan.", ephemeral=True)
             else:
                 await self.ponudi_racune(i, clan.id, clan.display_name)
+
+        @stablo.command(name="sadagleda", description="Tko trenutačno gleda i što (vidiš samo ti)")
+        @app_commands.default_permissions(manage_guild=True)
+        async def sadagleda(i: discord.Interaction):
+            await i.response.defer(ephemeral=True, thinking=True)
+            if i.user.id != await self.vlasnik():
+                raise Greska("To može samo administrator.")
+            for poruka in u_poruke(await self.gledatelji()):
+                await i.followup.send(embeds=poruka, ephemeral=True)
 
         @stablo.error
         async def greska(i, e):

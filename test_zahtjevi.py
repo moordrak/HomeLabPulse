@@ -293,9 +293,21 @@ class Test(unittest.IsolatedAsyncioTestCase):
         k = discord.Client(intents=discord.Intents.none())
         k.add_dynamic_items(Gumb)
         s = Zahtjevi(k, self.http, self.o, "k", self.mapa / "x.json").naredbe()
-        self.assertEqual(sorted(c.name for c in s.get_commands()), ["film", "povezi", "serija"])
+        self.assertEqual(sorted(c.name for c in s.get_commands()), ["film", "povezi", "sadagleda", "serija"])
         self.assertEqual(s.get_command("povezi").to_dict(s)["default_member_permissions"], discord.Permissions(manage_guild=True).value)
         self.assertEqual(zh.gumbi(("odobri", 3)).children[0].item.custom_id, "pulse:odobri:3")
+        await k.close()
+
+    async def test_sadagleda_samo_vlasnik(self):
+        k = discord.Client(intents=discord.Intents.none())
+        self.z.gledatelji = mock.AsyncMock(return_value=[discord.Embed(title="Server1")])
+        naredba = Zahtjevi.naredbe(mock.MagicMock(klijent=k, vlasnik=self.z.vlasnik, gledatelji=self.z.gledatelji)).get_command("sadagleda")
+        with self.assertRaises(Greska):
+            await naredba.callback(klik(ANA))
+        self.z.gledatelji.assert_not_awaited()
+        i = klik(ADMIN)
+        await naredba.callback(i)
+        self.assertEqual([p.kwargs["ephemeral"] for p in i.followup.send.await_args_list], [True])
         await k.close()
 
     def test_postavke(self):

@@ -124,6 +124,25 @@ class Test(unittest.IsolatedAsyncioTestCase):
         for ocekivano in ("42 %", "8 jezgri", "6.0 GB od 16.0 GB", "3.0 TB od 4.0 TB", "Sada gleda: 2"):
             self.assertIn(ocekivano, tekst)
 
+    async def test_tko_gleda(self):
+        h = 36_000_000_000
+        sesije = [
+            {"UserName": "Ana", "Client": "Android TV", "DeviceName": "Dnevni", "RemoteEndPoint": "192.0.2.9", "PlayState": {"PositionTicks": h, "PlayMethod": "Transcode"},
+             "NowPlayingItem": {"Name": "Dina", "ProductionYear": 2021, "RunTimeTicks": 2.5 * h}},
+            {"UserName": "Iv_o", "Client": "Web", "PlayState": {"PositionTicks": h / 4, "IsPaused": True},
+             "NowPlayingItem": {"Name": "Kraj", "SeriesName": "Stick", "ParentIndexNumber": 2, "IndexNumber": 0}},
+            {"UserName": "Besposlen"}]
+        with mock.patch.object(pulse, "dohvati", mock.AsyncMock(return_value=sesije)):
+            k, bez = await pulse.tko_gleda(self.http, [self.server, {"ime": "Server2", "jellyfin": "x"}], self.tajne)
+        self.assertEqual((k.title, bez.description), ("Server1: gleda 2", "Nema API ključa."))
+        self.assertEqual(k.description, "▶️ **Ana**\n🎬 Dina (2021)\n1 h 0 min od 2 h 30 min · Dnevni · Android TV · transkodira\n\n"
+                                        "⏸️ **Iv\\_o**\n📺 Stick, sezona 2, epizoda 0 · Kraj\n15 min · Web")
+        with mock.patch.object(pulse, "dohvati", mock.AsyncMock(return_value=[])):
+            self.assertIn("Nitko", (await pulse.tko_gleda(self.http, [self.server], self.tajne))[0].description)
+        self.jf_radi = False
+        self.server["jellyfin"] = "http://127.0.0.1:1"
+        self.assertEqual((await pulse.tko_gleda(self.http, [self.server], self.tajne))[0].description, "Jellyfin ne odgovara.")
+
     async def test_bez_glancesa_je_zuto(self):
         self.gl_radi = False
         st = await pulse.ocitaj(self.http, self.server, self.tajne)

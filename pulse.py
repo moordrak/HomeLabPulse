@@ -264,6 +264,52 @@ def kartica_grupe(ime, usluge):
         f"🟢 **{i}** radi" if radi else f"🔴 **{i}** ne odgovara" for i, radi in usluge.items()))
 
 
+def minute(otkucaji):
+    m = int(otkucaji or 0) // 600_000_000
+    return f"{m // 60} h {m % 60} min" if m >= 60 else f"{m} min"
+
+
+def gledatelj(x):
+    """Jedna osoba koja gleda: tko, što, dokle je stigla i na čemu. IP adresa se ne ispisuje."""
+    def cisto(v, n=100):
+        return discord.utils.escape_markdown(str(v or "?")[:n])
+    n, p = x["NowPlayingItem"], x.get("PlayState") or {}
+    if n.get("SeriesName"):
+        s, e = n.get("ParentIndexNumber"), n.get("IndexNumber")
+        naslov = f"📺 {cisto(n['SeriesName'])}" + (f", sezona {s}, epizoda {e}" if None not in (s, e) else "") + f" · {cisto(n.get('Name'))}"
+    else:
+        naslov = f"🎬 {cisto(n.get('Name'))}" + (f" ({n['ProductionYear']})" if n.get("ProductionYear") else "")
+    dokle = minute(p.get("PositionTicks")) + (f" od {minute(n['RunTimeTicks'])}" if n.get("RunTimeTicks") else "")
+    uredaj = " · ".join(dict.fromkeys(cisto(v, 50) for v in (x.get("DeviceName"), x.get("Client")) if v))
+    return (f"{'⏸️' if p.get('IsPaused') else '▶️'} **{cisto(x.get('UserName'), 50)}**\n{naslov}\n{dokle}"
+            + (f" · {uredaj}" if uredaj else "") + (" · transkodira" if p.get("PlayMethod") == "Transcode" else ""))
+
+
+async def tko_gleda(http, serveri, tajne):
+    """Kartice za naredbu /sadagleda, po jedna za svaki server."""
+    async def sesije(s):
+        if not (kljuc := tajne.get(s["ime"] + "_JELLYFIN_KEY")):
+            return "Nema API ključa."
+        try:
+            sve = await dohvati(http, s["jellyfin"].rstrip("/") + "/Sessions", headers={"Authorization": f'MediaBrowser Token="{kljuc}"'})
+        except Exception as e:
+            log.warning("%s, tko gleda: %s", s["ime"], type(e).__name__)
+            return "Jellyfin ne odgovara."
+        return [gledatelj(x) for x in sve if x.get("NowPlayingItem")]
+    kartice = []
+    for s, r in zip(serveri, await asyncio.gather(*map(sesije, serveri))):
+        if isinstance(r, str):
+            kartice.append(discord.Embed(title=s["ime"], description=r, colour=CRVENA))
+            continue
+        dijelovi = [""]
+        for x in r or ["Nitko trenutačno ne gleda."]:  # opis kartice prima 4096 znakova
+            if len(dijelovi[-1]) + len(x) > 4000:
+                dijelovi.append("")
+            dijelovi[-1] += ("\n\n" if dijelovi[-1] else "") + x
+        kartice += [discord.Embed(title=f"{s['ime']}: gleda {len(r)}", description=o, colour=ZELENA) for o in dijelovi]
+    return kartice
+
+
 def imena_kanala(stanja, pali, clanova, online, brojke=None):
     """Imena kanala s brojkama. None znači da podatka nema, pa staro ime ostaje."""
     racuna = next((s.korisnika for s in stanja if s.korisnika is not None), None)
@@ -430,6 +476,7 @@ class Klijent(discord.Client):
         o = self.pulse.postavke["zahtjevi"]
         self.http_zahtjevi = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
         z = Zahtjevi(self, self.http_zahtjevi, o, os.environ.get("SEERR_API_KEY"), self.mapa / "zahtjevi.json")
+        z.gledatelji = lambda: tko_gleda(self.http_zahtjevi, self.pulse.postavke["server"], os.environ)
         self.add_dynamic_items(Gumb)
         if self.lokalno:
             self.lokalno.zahtjevi = z
