@@ -208,6 +208,19 @@ class Novosti:
         mape = tuple(self.postavke.get("samo_mape", [""]))  # bez "Just for you" i sličnih popisa
         return [i for i in sve if (i.get("Path") or "").startswith(mape)]
 
+    async def nedavno(self, http, koliko=10):
+        """Kartice za naredbu /nedavno: zadnje dodani filmovi i sezone."""
+        kartice = []
+        for vrsta, ime in (("Movie", "filmovi"), ("Episode", "serije")):
+            stavke = await self.stavke(http, IncludeItemTypes=vrsta, SortBy="DateCreated", SortOrder="Descending", Limit="500", Fields="DateCreated,Path")
+            redci = []
+            for g in grupiraj(stavke, datetime.now(timezone.utc) + PRICEKAJ)[:koliko]:
+                naslov, tekst, _ = opis_grupe(g)
+                kada = int(max(datetime.fromisoformat(i["DateCreated"]) for i in g).timestamp())
+                redci.append(f"**{discord.utils.escape_markdown(naslov[:150])}**" + (f" · {tekst[:100]}" if vrsta == "Episode" else "") + f" · <t:{kada}:R>")
+            kartice.append(discord.Embed(title=f"Zadnje dodano: {ime}", description="\n".join(redci) or "Nema ničega.", colour=0xAA5CC3))
+        return kartice
+
     async def jellyfin(self, http, kanali, sada=None):
         sada = sada or datetime.now(timezone.utc)
         if "jellyfin" not in self.vidjeno:

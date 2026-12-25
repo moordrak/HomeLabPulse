@@ -119,6 +119,13 @@ class Test(unittest.IsolatedAsyncioTestCase):
         await self.jf(samo_mape=["/mnt/media/"])
         self.assertEqual([k.title for k in self.kanal.poslano[0][1]], ["🎬 Pravi (2026)"])
 
+    async def test_nedavno(self):
+        self.stavke = [film("Novi", prije(hours=1)), epizoda("Bogu", 1, 2, prije(hours=2)), epizoda("Bogu", 1, 1, prije(hours=2))]
+        filmovi, serije = await self.bot().nedavno(self.http)
+        self.assertIn("**🎬 Novi (2026)** · <t:", filmovi.description)
+        self.assertIn("**📺 Bogu** · Sezona 1, epizode 1–2 · <t:", serije.description)
+        self.assertEqual(self.kanal.poslano, [])
+
     async def test_bolja_kopija_nije_novost(self):
         await self.jf()
         self.stavke += [film("Stari film", prije(hours=1), "1", Id="b"), epizoda("Stick", 2, 8, prije(hours=1))]

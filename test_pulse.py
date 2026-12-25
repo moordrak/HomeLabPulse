@@ -143,6 +143,25 @@ class Test(unittest.IsolatedAsyncioTestCase):
         self.server["jellyfin"] = "http://127.0.0.1:1"
         self.assertEqual((await pulse.tko_gleda(self.http, [self.server], self.tajne))[0].description, "Jellyfin ne odgovara.")
 
+    async def test_naredbe_za_pregled(self):
+        self.assertIn("Prvo očitanje", pulse.kartice_diskova([])[0].description)
+        await self.bot.krug(self.http, self.kanal)
+        (k,) = pulse.kartice_diskova(self.bot.pregled)
+        self.assertIn("**NAS**: slobodno 1.0 TB od 4.0 TB", k.description)
+        c = pulse.Klijent(self.bot, mapa=self.datoteka.parent)
+        with mock.patch.object(pulse.Zahtjevi, "ukloni_naredbe", mock.AsyncMock()), mock.patch.object(pulse, "Zahtjevi", wraps=pulse.Zahtjevi) as Z:
+            self.bot.postavke["zahtjevi"] = {"ukljuceno": False, "seerr": "x", "odobrava": ""}
+            napravljen = []
+            Z.side_effect = lambda *a: napravljen.append(pulse.Zahtjevi._mock_wraps(*a)) or napravljen[0]
+            await c.pokreni_zahtjeve()
+        z = napravljen[0].pregledi
+        self.assertEqual(set(z), {"sadagleda", "disk", "skida", "nedavno"})
+        self.assertIn("Nema podataka", (await z["skida"]())[0].description)
+        c.obavijesti = SimpleNamespace(izvori=[("seedbox", [], 0)])
+        self.assertEqual((await z["skida"]())[0].description, "Trenutačno se ništa ne skida.")
+        self.assertIn("nisu podešene", (await z["nedavno"]())[0].description)
+        await c.close()
+
     async def test_bez_glancesa_je_zuto(self):
         self.gl_radi = False
         st = await pulse.ocitaj(self.http, self.server, self.tajne)

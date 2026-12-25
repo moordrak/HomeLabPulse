@@ -25,6 +25,8 @@ MALA = "https://image.tmdb.org/t/p/w185"
 CEKA, ODOBREN, ODBIJEN, NEUSPIO, GOTOV = 1, 2, 3, 4, 5  # stanje zahtjeva u Seerru
 NEMA, STIGLO, OBRISANO = (1, None), 5, 7  # stanje naslova u Seerru
 STANJA = {2: "🕓 Čeka odobrenje", 3: "⬇️ Zatraženo, skida se", 4: "🟡 Dio je već na serveru", 5: "✅ Već je na serveru", 6: "🚫 Blokirano u Seerru"}
+PREGLEDI = {"sadagleda": ("Tko trenutačno gleda i što", False), "skida": ("Što se upravo skida i koliko je ostalo", False),
+            "disk": ("Koliko je mjesta ostalo na diskovima", False), "nedavno": ("Zadnje dodani filmovi i serije", True)}  # True = smiju svi
 SMIJE_ODMAH = {"movie": 2 | 16 | 128 | 256, "tv": 2 | 16 | 128 | 512}  # prava u Seerru kojima zahtjev prolazi bez odobrenja
 
 
@@ -274,11 +276,10 @@ def gumbi(*popis):
 
 
 class Zahtjevi:
-    gledatelji = None  # upisuje ga pulse.py
-
     def __init__(self, klijent, http, postavke, kljuc, putanja):
         self.klijent, self.o, self.putanja = klijent, postavke, Path(putanja)
         self.seerr = Seerr(http, postavke["seerr"], kljuc) if kljuc else None
+        self.pregledi = {}  # ime naredbe: funkcija koja vraća kartice, upisuje ih pulse.py
         self.brava, self.vlasnik_id = asyncio.Lock(), int(postavke["odobrava"] or 0)
         try:
             self.p = json.loads(self.putanja.read_text(encoding="utf-8"))
@@ -319,14 +320,8 @@ class Zahtjevi:
             else:
                 await self.ponudi_racune(i, clan.id, clan.display_name)
 
-        @stablo.command(name="sadagleda", description="Tko trenutačno gleda i što (vidiš samo ti)")
-        @app_commands.default_permissions(manage_guild=True)
-        async def sadagleda(i: discord.Interaction):
-            await i.response.defer(ephemeral=True, thinking=True)
-            if i.user.id != await self.vlasnik():
-                raise Greska("To može samo administrator.")
-            for poruka in u_poruke(await self.gledatelji()):
-                await i.followup.send(embeds=poruka, ephemeral=True)
+        for ime, (opis, svima) in PREGLEDI.items():
+            stablo.add_command(self.pregled(ime, opis, svima))
 
         @stablo.error
         async def greska(i, e):
@@ -344,6 +339,18 @@ class Zahtjevi:
                 await i.response.send_message(tekst, ephemeral=True)
         except discord.HTTPException:
             pass  # prozor je u međuvremenu istekao
+
+    def pregled(self, ime, opis, svima):
+        """Naredba koja samo pokaže podatke. Odgovor vidi samo onaj tko ju je pokrenuo."""
+        async def naredba(i: discord.Interaction):
+            await i.response.defer(ephemeral=True, thinking=True)
+            if not svima and i.user.id != await self.vlasnik():
+                raise Greska("To može samo administrator.")
+            for poruka in u_poruke(await self.pregledi[ime]()):
+                await i.followup.send(embeds=poruka, ephemeral=True)
+        if not svima:
+            naredba = app_commands.default_permissions(manage_guild=True)(naredba)
+        return app_commands.Command(name=ime, description=opis, callback=naredba)
 
     # ---------- tko je tko
     async def vlasnik(self):

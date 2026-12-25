@@ -11,7 +11,7 @@ Discord bot za kućne servere, s vlastitom web stranicom za postavke. Sučelje i
 - **Novosti i uskoro:** kalendar iz Sonarra i Radarra i članci iz RSS izvora.
 - **Obavijesti:** novi filmovi i serije, zapela preuzimanja, qBittorrent i NZBGet, alarmi, prijetnje i iskopčani portovi s UniFi routera.
 - **Zahtjevi:** `/film` i `/serija` šalju zahtjev u Seerr, a vlasnik ga odobrava u privatnoj poruci.
-- **Tko gleda:** `/sadagleda` vlasniku pokaže tko trenutačno gleda, što i dokle je stigao. Radi kad su uključeni zahtjevi.
+- **Naredbe:** `/nedavno` svima pokaže zadnje dodano, a `/sadagleda`, `/skida` i `/disk` samo vlasniku tko gleda, što se skida i koliko je mjesta ostalo. Rade kad su uključeni zahtjevi.
 - **Web stranica:** sve se podešava u pregledniku, uz lozinku i po želji kod iz autentikatora.
 
 ![Prikaz poruka na Discordu](slike/discord.png)

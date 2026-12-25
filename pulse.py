@@ -14,7 +14,7 @@ import discord
 import postavke as pst
 from lokalno import Greske, Lokalno
 from novosti import Novosti
-from obavijesti import Obavijesti
+from obavijesti import Obavijesti, kartica_uzivo
 from zahtjevi import Gumb, Zahtjevi
 
 log = logging.getLogger("pulse")
@@ -310,6 +310,17 @@ async def tko_gleda(http, serveri, tajne):
     return kartice
 
 
+def kartice_diskova(pregled):
+    """Za naredbu /disk, iz zadnjeg očitanja."""
+    kartice = []
+    for s in pregled:
+        if "usluge" not in s:
+            redci = [f"**{ime}**: slobodno {velicina(ukupno - zauzeto)} od {velicina(ukupno)}\n`{traka(100 * zauzeto / ukupno)}` {100 * zauzeto / ukupno:.0f} % puno"
+                     for ime, zauzeto, ukupno in s["diskovi"] if ukupno]
+            kartice.append(discord.Embed(title=f"💾 {s['ime']}", description="\n".join(redci)[:4000] or "Nema podataka.", colour=ZELENA if redci else CRVENA))
+    return kartice or [discord.Embed(description="Prvo očitanje stiže za koju sekundu.", colour=ZUTA)]
+
+
 def imena_kanala(stanja, pali, clanova, online, brojke=None):
     """Imena kanala s brojkama. None znači da podatka nema, pa staro ime ostaje."""
     racuna = next((s.korisnika for s in stanja if s.korisnika is not None), None)
@@ -457,7 +468,7 @@ class Klijent(discord.Client):
                          max_ratelimit_timeout=30,  # duža čekanja prekini, da poruke ne stanu
                          allowed_mentions=discord.AllowedMentions.none())
         self.pulse, self.novosti, self.lokalno, self.mapa = pulse, novosti, lokalno, mapa
-        self.zahtjevi = None
+        self.zahtjevi = self.obavijesti = None
 
     async def setup_hook(self):
         self.posao = asyncio.create_task(self.vrti())
@@ -476,7 +487,20 @@ class Klijent(discord.Client):
         o = self.pulse.postavke["zahtjevi"]
         self.http_zahtjevi = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
         z = Zahtjevi(self, self.http_zahtjevi, o, os.environ.get("SEERR_API_KEY"), self.mapa / "zahtjevi.json")
-        z.gledatelji = lambda: tko_gleda(self.http_zahtjevi, self.pulse.postavke["server"], os.environ)
+        async def disk():
+            return kartice_diskova(self.pulse.pregled)
+
+        async def skida():
+            if izvori := getattr(self.obavijesti, "izvori", None):
+                return [kartica_uzivo(izvori)]
+            return [discord.Embed(description="Nema podataka. Praćenje preuzimanja uključuje se na stranici, kartica Obavijesti.", colour=ZUTA)]
+
+        async def nedavno():
+            if self.novosti:
+                return await self.novosti.nedavno(self.http_zahtjevi)
+            return [discord.Embed(description="Novosti nisu podešene.", colour=ZUTA)]
+        z.pregledi = {"sadagleda": lambda: tko_gleda(self.http_zahtjevi, self.pulse.postavke["server"], os.environ),
+                      "disk": disk, "skida": skida, "nedavno": nedavno}
         self.add_dynamic_items(Gumb)
         if self.lokalno:
             self.lokalno.zahtjevi = z
@@ -524,6 +548,7 @@ class Klijent(discord.Client):
     async def vrti_obavijesti(self):
         o = Obavijesti(self.pulse.postavke["obavijesti"], self.novosti.postavke["kalendar"], os.environ,
                        self.mapa / "obavijesti.json", lambda k: self.fetch_channel(int(k)))
+        self.obavijesti = o
         try:
             await o.slusaj()
         except OSError as e:

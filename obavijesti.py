@@ -292,6 +292,7 @@ class Obavijesti:
     def __init__(self, postavke, kalendar, tajne, putanja, dohvati):
         self.postavke, self.kalendar, self.tajne, self.dohvati = postavke, kalendar, tajne, dohvati
         self.putanja, self.zastoj_zadnje, self.kvar = Path(putanja), 0, set()
+        self.izvori = []  # zadnje pročitano stanje preuzimanja, za naredbu /skida
         try:
             self.p = json.loads(self.putanja.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -447,6 +448,7 @@ class Obavijesti:
                 self.spremi()
             if json.dumps(s) != prije:
                 self.spremi()
+        self.izvori = izvori
         if p["uzivo"] and izvori:
             await self.uzivo(kartica_uzivo(izvori))
         else:

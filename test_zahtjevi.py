@@ -293,21 +293,29 @@ class Test(unittest.IsolatedAsyncioTestCase):
         k = discord.Client(intents=discord.Intents.none())
         k.add_dynamic_items(Gumb)
         s = Zahtjevi(k, self.http, self.o, "k", self.mapa / "x.json").naredbe()
-        self.assertEqual(sorted(c.name for c in s.get_commands()), ["film", "povezi", "sadagleda", "serija"])
+        self.assertEqual(sorted(c.name for c in s.get_commands()), ["disk", "film", "nedavno", "povezi", "sadagleda", "serija", "skida"])
+        self.assertIsNone(s.get_command("nedavno").to_dict(s)["default_member_permissions"])
+        for ime in ("disk", "sadagleda", "skida"):
+            self.assertTrue(s.get_command(ime).to_dict(s)["default_member_permissions"])
         self.assertEqual(s.get_command("povezi").to_dict(s)["default_member_permissions"], discord.Permissions(manage_guild=True).value)
         self.assertEqual(zh.gumbi(("odobri", 3)).children[0].item.custom_id, "pulse:odobri:3")
         await k.close()
 
-    async def test_sadagleda_samo_vlasnik(self):
+    async def test_pregledi(self):
         k = discord.Client(intents=discord.Intents.none())
-        self.z.gledatelji = mock.AsyncMock(return_value=[discord.Embed(title="Server1")])
-        naredba = Zahtjevi.naredbe(mock.MagicMock(klijent=k, vlasnik=self.z.vlasnik, gledatelji=self.z.gledatelji)).get_command("sadagleda")
-        with self.assertRaises(Greska):
-            await naredba.callback(klik(ANA))
-        self.z.gledatelji.assert_not_awaited()
-        i = klik(ADMIN)
-        await naredba.callback(i)
-        self.assertEqual([p.kwargs["ephemeral"] for p in i.followup.send.await_args_list], [True])
+        self.z.klijent, self.z.vlasnik_id = k, ADMIN
+        self.z.pregledi = {ime: mock.AsyncMock(return_value=[discord.Embed(title=ime)]) for ime in zh.PREGLEDI}
+        s = self.z.naredbe()
+        for ime, (_, svima) in zh.PREGLEDI.items():
+            if svima:
+                await s.get_command(ime).callback(klik(ANA))
+            else:
+                with self.assertRaises(Greska):
+                    await s.get_command(ime).callback(klik(ANA))
+                self.z.pregledi[ime].assert_not_awaited()
+            i = klik(ADMIN)
+            await s.get_command(ime).callback(i)
+            self.assertEqual([(p.kwargs["ephemeral"], p.kwargs["embeds"][0].title) for p in i.followup.send.await_args_list], [(True, ime)])
         await k.close()
 
     def test_postavke(self):
