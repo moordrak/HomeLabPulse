@@ -50,7 +50,7 @@ h1 { font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
 h2 { font-size: 16px; font-weight: 620; }
 .vrh { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; min-height: 42px; }
 #znacka { display: flex; flex-wrap: wrap; gap: 8px; }
-.kutija { padding: 20px 22px; display: grid; gap: 14px; align-content: start; }
+.kutija { padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .kutija > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tiho { color: var(--tiho); } .malo { font-size: 13.5px; }
 .znacka { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 8px; font-size: 13.5px; }
@@ -58,10 +58,10 @@ h2 { font-size: 16px; font-weight: 620; }
 .tocka.lose { background: var(--lose); color: var(--lose); }
 
 /* pregled */
-.mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
-.mjera { display: grid; gap: 6px; }
-.mjera > div:first-child { display: flex; justify-content: space-between; gap: 12px; }
-.mjera b { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mreza { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 18px; }
+.mjera { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.mjera > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.mjera b { margin-left: auto; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
 .crta { height: 6px; border-radius: 9px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .crta i { display: block; height: 100%; border-radius: 9px; background: var(--akcent); transition: width .6s; }
 .crta i.puno { background: var(--lose); }
