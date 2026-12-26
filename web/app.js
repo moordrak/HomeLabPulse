@@ -108,13 +108,29 @@ async function ucitajStanje() {
   if (kartica === "pregled" && document.getElementById("sadrzaj")) osvjeziSadrzaj();
 }
 const bitiUredu = () => stanje?.bot && (stanje.krug ? stanje.sada - stanje.krug < P.interval_s * 3 + 60 : stanje.sada - stanje.pokrenut < 90);
+const RAZDOBLJA = { 1: "24 sata", 3: "3 dana", 7: "7 dana", 30: "mjesec dana", sve: "ukupno" };
+function znackaDodano() {
+  let odabir = "7";
+  try { odabir = localStorage.getItem("dodano") in RAZDOBLJA ? localStorage.getItem("dodano") : odabir; } catch {}
+  const broj = h("span");
+  const izbor = h("select", { "aria-label": "Razdoblje", onchange: () => { try { localStorage.setItem("dodano", izbor.value); } catch {} e.osvjezi(); } },
+    ["1", "3", "7", "30", "sve"].map(k => h("option", { value: k }, RAZDOBLJA[k])));
+  izbor.value = odabir;
+  const e = h("span.znacka.staklo.dodano", { title: "Radarr i Sonarr. Bez onoga što je u međuvremenu obrisano." }, "Dodano", izbor, broj);
+  e.osvjezi = () => { const d = stanje.dodano; broj.textContent = [d.movie && `filmova ${d.movie[izbor.value]}`, d.tv && `serija ${d.tv[izbor.value]}`].filter(Boolean).join(", "); };
+  return e;
+}
 function osvjeziStanje() {
   const z = document.getElementById("znacka");
   if (!z || !stanje) return;
   const dobro = bitiUredu();
-  const n = stanje.zatrazeno, d = stanje.dodano;
-  z.replaceChildren(...(d ? [h("span.znacka.staklo", { title: "Radarr i Sonarr, od ponedjeljka u ponoć. Bez onoga što je u međuvremenu obrisano." },
-    `Dodano u ovom tjednu: ${["movie" in d && `filmova ${d.movie}`, "tv" in d && `serija ${d.tv}`].filter(Boolean).join(", ")}`)] : []), ...(n ? [["Zatraženo filmova", n.movie], ["Zatraženo serija", n.tv]].map(([ime, koliko]) =>
+  const n = stanje.zatrazeno;
+  let d = z.querySelector(".dodano");
+  if (stanje.dodano && !d) z.prepend(d = znackaDodano());
+  if (!stanje.dodano) d?.remove();
+  else d.osvjezi();
+  while (z.lastChild && z.lastChild !== d) z.lastChild.remove();  // izbornik ostaje, inače bi se zatvorio dok biraš
+  z.append(...(n ? [["Zatraženo filmova", n.movie], ["Zatraženo serija", n.tv]].map(([ime, koliko]) =>
     h("span.znacka.staklo", { title: "Preko Discorda" }, `${ime}: ${koliko}`)) : []),
     h("span.znacka.staklo", {}, h("span.tocka" + (dobro ? "" : ".lose")),
     !stanje.bot ? "Bot ne odgovara" : !dobro ? "Bot kasni" : stanje.krug ? `Bot radi, osvježeno u ${sat(stanje.krug)}` : "Bot se pokreće"));

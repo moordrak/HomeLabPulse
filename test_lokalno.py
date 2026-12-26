@@ -5,16 +5,18 @@ from types import SimpleNamespace
 import aiohttp
 from aiohttp import web
 
-from lokalno import Lokalno, od_ponedjeljka
+from lokalno import Lokalno, prebroji_dodano
+
+BROJ = {"1": 1, "3": 1, "7": 1, "30": 2, "sve": 2}
 
 
 class Dodano(unittest.IsolatedAsyncioTestCase):
-    def test_tjedan_pocinje_u_ponedjeljak(self):
-        utc = lambda *d: datetime(*d).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # lokalno vrijeme, kako ga pišu Radarr i Sonarr
-        naslovi = [{"added": utc(2026, 12, 20, 23, 59)}, {"added": utc(2026, 12, 21, 0, 0)}, {"added": utc(2026, 12, 26, 9, 0)}, {}]
-        self.assertEqual(od_ponedjeljka(naslovi, datetime(2026, 12, 26, 15)), 2)
-        self.assertEqual(od_ponedjeljka(naslovi, datetime(2026, 12, 27, 23, 59)), 2)
-        self.assertEqual(od_ponedjeljka(naslovi, datetime(2026, 12, 28, 0, 1)), 0)
+    def test_razdoblja(self):
+        sada = datetime(2026, 12, 26, 15, tzinfo=timezone.utc)
+        prije = lambda **k: {"added": (sada - timedelta(**k)).strftime("%Y-%m-%dT%H:%M:%SZ")}  # kako ga pišu Radarr i Sonarr
+        naslovi = [prije(hours=1), prije(hours=24), prije(hours=25), prije(days=6), prije(days=29), prije(days=31), {}]
+        self.assertEqual(prebroji_dodano(naslovi, sada), {"1": 2, "3": 3, "7": 4, "30": 5, "sve": 7})
+        self.assertEqual(prebroji_dodano([], sada), dict.fromkeys(("1", "3", "7", "30", "sve"), 0))
 
     async def asyncSetUp(self):
         self.upita, self.kvar = [], False
@@ -39,23 +41,23 @@ class Dodano(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.l.http.close)
 
     async def test_cita_u_pozadini_i_ne_precesto(self):
-        self.assertIsNone(self.l.dodano_tjedan())
+        self.assertIsNone(self.l.dodano_sada())
         await self.l.dodano_posao
-        self.assertEqual(self.l.dodano_tjedan(), {"movie": 1, "tv": 1})
+        self.assertEqual(self.l.dodano_sada(), {"movie": BROJ, "tv": BROJ})
         self.assertEqual(self.upita, [("/api/v3/movie", "r"), ("/api/v3/series", "s")])
         self.l.dodano_kad -= 601
-        self.assertEqual(self.l.dodano_tjedan(), {"movie": 1, "tv": 1})  # stari broj dok novi ne stigne
+        self.assertEqual(self.l.dodano_sada(), {"movie": BROJ, "tv": BROJ})  # stari broj dok novi ne stigne
         await self.l.dodano_posao
         self.assertEqual(len(self.upita), 4)
         self.l.dodano_kad -= 5000
-        self.assertIsNone(self.l.dodano_tjedan())
+        self.assertIsNone(self.l.dodano_sada())
         await self.l.dodano_posao
 
     async def test_kvar_i_bez_kljuca(self):
         self.kvar = True
         with self.assertLogs("pulse", "WARNING"):
             await self.l.prebroji()
-        self.assertEqual(self.l.dodano, {"movie": 1})
+        self.assertEqual(self.l.dodano, {"movie": BROJ})
         self.l.tajne = {}
         await self.l.prebroji()
         self.assertIsNone(self.l.dodano)

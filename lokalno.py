@@ -4,7 +4,7 @@ import logging
 import random
 import time
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from aiohttp import web
 
@@ -13,11 +13,14 @@ KLJUCEVI = ("DISCORD_TOKEN", "SONARR_API_KEY", "RADARR_API_KEY", "UNIFI_API_KEY"
 DODANO_SVAKIH = 600  # popis svih naslova je velik, pa se ne čita češće
 
 
-def od_ponedjeljka(naslovi, sada=None):
-    """Koliko je naslova dodano od ponedjeljka u ponoć."""
-    dan = (sada or datetime.now()).date()
-    od = datetime.combine(dan - timedelta(days=dan.weekday()), datetime.min.time()).astimezone()
-    return sum(1 for x in naslovi if x.get("added") and datetime.fromisoformat(x["added"]) >= od)
+RAZDOBLJA = {"1": 1, "3": 3, "7": 7, "30": 30, "sve": None}  # dana unatrag
+
+
+def prebroji_dodano(naslovi, sada=None):
+    """{razdoblje: koliko je naslova dodano}, "sve" je cijeli popis."""
+    sada = sada or datetime.now(timezone.utc)
+    dodano = [datetime.fromisoformat(x["added"]) for x in naslovi if x.get("added")]
+    return {k: len(naslovi) if d is None else sum(1 for v in dodano if v >= sada - timedelta(days=d)) for k, d in RAZDOBLJA.items()}
 
 
 class Greske(logging.Handler):
@@ -65,18 +68,18 @@ class Lokalno:
             try:
                 async with self.http.get(f"{adresa}/api/v3/{put}", headers={"X-Api-Key": kljuc}) as o:
                     o.raise_for_status()
-                    novo[ime] = od_ponedjeljka(await o.json())
+                    novo[ime] = prebroji_dodano(await o.json())
             except Exception as e:
-                logging.getLogger("pulse").warning("Dodano u ovom tjednu, %s: %s", vrsta, type(e).__name__)
+                logging.getLogger("pulse").warning("Brojač dodanih naslova, %s: %s", vrsta, type(e).__name__)
         self.dodano = novo or None
 
-    def dodano_tjedan(self):
+    def dodano_sada(self):
         """Zadnji poznati broj. Čita se u pozadini i samo dok je stranica otvorena, da stranica ne čeka."""
         proslo = time.time() - self.dodano_kad
         if proslo >= DODANO_SVAKIH and (not self.dodano_posao or self.dodano_posao.done()):
             self.dodano_kad = time.time()
             if proslo >= 2 * DODANO_SVAKIH:
-                self.dodano = None  # možda je iz prošlog tjedna
+                self.dodano = None  # prestaro
             self.dodano_posao = asyncio.create_task(self.prebroji())
         return self.dodano
 
@@ -85,7 +88,7 @@ class Lokalno:
             "pokrenut": self.pokrenut, "krug": self.pulse.zadnji_krug, "pregled": self.pulse.pregled,
             "pali": sorted(self.pulse.pamcenje.pali), "brojke": {k: v[1] for k, v in self.pulse.pamcenje.kanali.items()},
             "greske": sorted(self.greske.zapisi, key=lambda z: -z["vrijeme"]),
-            "dodano": self.dodano_tjedan(),
+            "dodano": self.dodano_sada(),
             "zatrazeno": self.zahtjevi.p["ukupno"] if self.zahtjevi else None,
             "kljucevi": {k: bool(self.tajne.get(k)) for k in (*KLJUCEVI, *(s["ime"] + "_JELLYFIN_KEY" for s in self.pulse.postavke["server"]))}})
 
