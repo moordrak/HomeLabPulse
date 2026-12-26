@@ -1,5 +1,5 @@
 "use strict";
-const VERZIJA = "2.0.0";
+const VERZIJA = "2.1.0";
 const app = document.getElementById("app");
 const ZNAK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17h7l3-9 5 16 3-7h8" fill="none" stroke="#ffb84d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const KARTICE = { pregled: "Pregled", poruke: "Poruke", brojke: "Brojke", uskoro: "Uskoro", novosti: "Novosti", obavijesti: "Obavijesti", zahtjevi: "Zahtjevi", postavke: "Postavke", informacije: "Informacije" };
@@ -318,7 +318,8 @@ const STRANICE = {
         naredba("/serija naziv", "Zatraži seriju i odaberi sezone", "Radi samo u kanalu za zahtjeve. Primjer: /serija Severance"),
         naredba("/nedavno", "Zadnje dodani filmovi i serije"),
         naredba("/preporuka", "Predloži nešto za gledanje", "Po želji odaberi vrstu: film ili serija"),
-        naredba("/statistika", "Što se najviše gledalo", "Zadnjih 7 ili 30 dana. Tko je koliko gledao vidi samo administrator. Treba Jellyfinov dodatak Playback Reporting"))),
+        naredba("/statistika", "Što se najviše gledalo", "Zadnjih 7 ili 30 dana. Tko je koliko gledao vidi samo administrator. Treba Jellyfinov dodatak Playback Reporting"),
+        naredba("/vrijeme grad", "Vrijeme sada i prognoza za četiri dana", "Ako ima više gradova istog imena, dodaj državu. Primjer: /vrijeme Rijeka, Hrvatska"))),
       kutija("Naredbe samo za administratora", null, h("div", {},
         naredba("/status", "Rade li serveri i usluge", "Provjerava se u trenutku kad je pokreneš"),
         naredba("/sadagleda", "Tko trenutačno gleda i što"),

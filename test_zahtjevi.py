@@ -303,7 +303,7 @@ class Test(unittest.IsolatedAsyncioTestCase):
         k = discord.Client(intents=discord.Intents.none())
         k.add_dynamic_items(Gumb)
         s = Zahtjevi(k, self.http, self.o, "k", self.mapa / "x.json").naredbe()
-        self.assertEqual(sorted(c.name for c in s.get_commands()), ["disk", "film", "nedavno", "povezi", "preporuka", "sadagleda", "serija", "skida", "statistika", "status"])
+        self.assertEqual(sorted(c.name for c in s.get_commands()), ["disk", "film", "nedavno", "povezi", "preporuka", "sadagleda", "serija", "skida", "statistika", "status", "vrijeme"])
         self.assertIsNone(s.get_command("nedavno").to_dict(s)["default_member_permissions"])
         for ime in ("nedavno", "preporuka", "statistika"):
             self.assertIsNone(s.get_command(ime).to_dict(s)["default_member_permissions"])
@@ -313,6 +313,19 @@ class Test(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(s.get_command(ime).to_dict(s)["default_member_permissions"])
         self.assertEqual(s.get_command("povezi").to_dict(s)["default_member_permissions"], discord.Permissions(manage_guild=True).value)
         self.assertEqual(zh.gumbi(("odobri", 3)).children[0].item.custom_id, "pulse:odobri:3")
+        await k.close()
+
+    async def test_vrijeme(self):
+        k = discord.Client(intents=discord.Intents.none())
+        self.z.klijent = k
+        naredba = self.z.naredbe().get_command("vrijeme").callback
+        with mock.patch.object(zh.vrijeme, "prognoza", mock.AsyncMock(side_effect=["kartica", None, aiohttp.ClientError()])):
+            i = klik(ANA)
+            await naredba(i, "Zagreb")
+            self.assertEqual(i.followup.send.await_args.kwargs, {"embed": "kartica", "ephemeral": True})
+            for tekst in ("Ne nalazim", "nije dostupna"):
+                with self.assertRaisesRegex(Greska, tekst):
+                    await naredba(klik(ANA), "Nema")
         await k.close()
 
     async def test_pregledi(self):

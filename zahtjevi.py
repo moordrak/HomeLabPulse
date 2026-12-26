@@ -16,6 +16,7 @@ import discord
 from discord import app_commands
 from yarl import URL
 
+import vrijeme
 from novosti import u_poruke
 
 log = logging.getLogger("zahtjevi")
@@ -284,6 +285,7 @@ class Zahtjevi:
     def __init__(self, klijent, http, postavke, kljuc, putanja):
         self.klijent, self.o, self.putanja = klijent, postavke, Path(putanja)
         self.seerr = Seerr(http, postavke["seerr"], kljuc) if kljuc else None
+        self.http = http
         self.pregledi = {}  # ime naredbe: funkcija koja vraća kartice, upisuje ih pulse.py
         self.brava, self.vlasnik_id = asyncio.Lock(), int(postavke["odobrava"] or 0)
         try:
@@ -310,6 +312,19 @@ class Zahtjevi:
         @app_commands.describe(naziv="Naziv serije")
         async def serija(i: discord.Interaction, naziv: app_commands.Range[str, 1, 100]):
             await self.trazi(i, "tv", naziv)
+
+        @stablo.command(name="vrijeme", description="Vrijeme sada i prognoza za četiri dana")
+        @app_commands.describe(grad="Grad, po želji i država: Rijeka, Hrvatska")
+        async def vrijeme_(i: discord.Interaction, grad: app_commands.Range[str, 1, 80]):
+            await i.response.defer(ephemeral=True, thinking=True)
+            try:
+                kartica = await vrijeme.prognoza(self.http, grad)
+            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+                log.warning("Vrijeme: %s %s", type(e).__name__, getattr(e, "status", ""))
+                raise Greska("Prognoza trenutačno nije dostupna. Pokušaj ponovno za koju minutu.") from None
+            if not kartica:
+                raise Greska(f"Ne nalazim grad „{cisto(grad)}“.")
+            await i.followup.send(embed=kartica, ephemeral=True)
 
         @stablo.command(name="povezi", description="Poveži člana s njegovim Seerr računom")
         @app_commands.describe(clan="Član Discorda", ukloni="Ukloni vezu, pa član više ne može tražiti")

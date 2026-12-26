@@ -1,5 +1,9 @@
 # Promjene
 
+## v2.1.0
+
+- Nova naredba za sve: `/vrijeme` pokaže vrijeme i prognozu za upisani grad, s [Open-Meteo.com](https://open-meteo.com).
+
 ## v2.0.0
 
 Novi izgled stranice.
