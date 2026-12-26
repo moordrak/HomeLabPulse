@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import types
 import unittest
@@ -45,6 +46,15 @@ def klik(tko, kanal="1" * 18):
     i.edit_original_response = mock.AsyncMock()
     i.response.is_done = lambda: i.response.defer.await_count + i.response.edit_message.await_count > 0
     return i
+
+
+class Popis(unittest.TestCase):
+    def test_sve_naredbe_su_na_kartici_informacije(self):
+        citaj = lambda *p: Path(__file__).parent.joinpath(*p).read_text(encoding="utf-8")
+        za_sve, za_admina = [set(re.findall(r'naredba\("/(\w+)', d)) for d in citaj("web", "app.js").split("Naredbe za sve članove")[1].split("Naredbe samo za administratora")]
+        upisane = set(re.findall(r'stablo\.command\(name="(\w+)"', citaj("zahtjevi.py")))
+        self.assertEqual(za_sve, upisane - {"povezi"} | {k for k, (_, svima) in zh.PREGLEDI.items() if svima})
+        self.assertEqual(za_admina, {"povezi"} | {k for k, (_, svima) in zh.PREGLEDI.items() if not svima})
 
 
 class Test(unittest.IsolatedAsyncioTestCase):

@@ -2,7 +2,7 @@
 const VERZIJA = "2.0.0";
 const app = document.getElementById("app");
 const ZNAK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17h7l3-9 5 16 3-7h8" fill="none" stroke="#ffb84d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const KARTICE = { pregled: "Pregled", poruke: "Poruke", brojke: "Brojke", uskoro: "Uskoro", novosti: "Novosti", obavijesti: "Obavijesti", zahtjevi: "Zahtjevi", postavke: "Postavke" };
+const KARTICE = { pregled: "Pregled", poruke: "Poruke", brojke: "Brojke", uskoro: "Uskoro", novosti: "Novosti", obavijesti: "Obavijesti", zahtjevi: "Zahtjevi", postavke: "Postavke", informacije: "Informacije" };
 let P, izvorno, ponuda, stanje = null, kartica = "pregled", satovi = [];
 
 // Sav tekst ide kroz textContent, pa podaci sa servera ne mogu ubaciti HTML
@@ -28,6 +28,7 @@ const IKONE = {
   obavijesti: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4Z"/><path d="M10 21h4"/>',
   zahtjevi: '<path d="M3 13l3-8h12l3 8v6H3Z"/><path d="M3 13h5l1.5 3h5L16 13h5"/>',
   postavke: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
+  informacije: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.2v.1"/>',
   odjava: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>' };
 function ikona(oznaka, k, ime, svojstva) {
   const e = h(oznaka, { "aria-label": ime, "data-ime": ime, ...svojstva });
@@ -306,6 +307,22 @@ const STRANICE = {
       kutija("Tko smije tražiti", null,
         h("p.tiho.malo", {}, "Samo osobe koje dodaš. Kad netko nov prvi put zatraži naslov, dobiješ privatnu poruku s gumbom Dodaj korisnika. Pulse mu tada napravi Seerr račun kojim se ne može prijaviti na Seerr stranicu. Vezu možeš promijeniti ili ukloniti naredbom /povezi."),
         h("p.tiho.malo", {}, "Zatim dobiješ Odobri i Odbij za svaki naslov. Te poruke vidi i o njima odlučuje samo osoba upisana gore, zato joj na Discordu moraju biti dopuštene privatne poruke članova servera."))];
+  },
+
+  informacije() {
+    const naredba = (ime, opis, napomena) => h("div.naredba", {}, h("code", {}, ime), h("div", {}, opis, napomena && h("div.tiho.malo", {}, napomena)));
+    return [
+      !P.zahtjevi.ukljuceno && kutija("Naredbe su isključene", null, h("p.tiho", {}, "Uključuju se na kartici Zahtjevi.")),
+      kutija("Naredbe za sve članove", null, h("div", {},
+        naredba("/film naziv", "Zatraži film", "Radi samo u kanalu za zahtjeve. Primjer: /film Dune"),
+        naredba("/serija naziv", "Zatraži seriju i odaberi sezone", "Radi samo u kanalu za zahtjeve. Primjer: /serija Severance"),
+        naredba("/nedavno", "Zadnje dodani filmovi i serije"))),
+      kutija("Naredbe samo za administratora", null, h("div", {},
+        naredba("/sadagleda", "Tko trenutačno gleda i što"),
+        naredba("/skida", "Što se upravo skida i koliko je ostalo", "Praćenje preuzimanja uključuje se na kartici Obavijesti"),
+        naredba("/disk", "Koliko je mjesta ostalo na diskovima"),
+        naredba("/povezi član", "Poveži člana s njegovim Seerr računom", "Uz dodatak ukloni veza se briše, pa član više ne može tražiti"))),
+      kutija("Kako rade", null, h("p.tiho", {}, "U Discordu upiši kosu crtu i ime naredbe. Odgovor vidi samo osoba koja ju je pokrenula."))].filter(Boolean);
   },
 
   postavke() {

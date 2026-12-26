@@ -70,6 +70,11 @@ h2 { font-size: 16px; font-weight: 620; }
 .greske { display: grid; gap: 8px; list-style: none; padding: 0; }
 .greske li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; overflow-wrap: anywhere; }
 
+/* informacije */
+.naredba { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-top: 1px solid var(--rub2); }
+.naredba:first-of-type { border-top: 0; }
+.naredba code { color: var(--akcent); font-size: 15px; font-weight: 600; }
+
 /* obrasci */
 .red { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; padding: 11px 0; border-top: 1px solid var(--rub2); flex-wrap: wrap; }
 .red:first-of-type { border-top: 0; }
@@ -115,7 +120,7 @@ summary { cursor: pointer; } code { overflow-wrap: anywhere; }
   aside { position: static; padding: 14px 10px 10px; }
   nav { display: flex; gap: 0; } nav button { height: 44px; } .odjava button { width: 44px; height: 34px; }
   aside { position: relative; top: 0; } aside .marka { justify-content: flex-start; padding: 0 8px 16px; } aside .marka small { position: absolute; left: 48px; top: 23px; } .odjava { margin: 0; padding: 0; border: 0; position: absolute; top: 13px; right: 12px; }
-  .kutija { padding: 17px 16px; }
+  .kutija { padding: 17px 16px; } .naredba { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { #pozadina img, #poruke div { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .staklo { background: #171923; backdrop-filter: none; -webkit-backdrop-filter: none; } }
