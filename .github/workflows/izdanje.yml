@@ -1,0 +1,25 @@
+name: Izdanje
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  izdanje:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Testovi
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet discord.py==2.7.1 segno==1.6.6
+          /tmp/venv/bin/python -B -m unittest
+      - name: Izdanje s opisom iz CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          grep -q "VERZIJA = \"${TAG#v}\"" web/app.js
+          awk -v t="## $TAG" '$0 == t {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > opis.md
+          grep -q . opis.md
+          gh release create "$TAG" --verify-tag --title "Homelab Pulse $TAG" --notes-file opis.md
