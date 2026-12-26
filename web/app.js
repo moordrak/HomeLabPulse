@@ -17,7 +17,23 @@ function h(oznaka, svojstva, ...djeca) {
   e.append(...djeca.flat().filter(d => d !== null && d !== undefined && d !== false));
   return e;
 }
-const marka = () => { const e = h("div.marka"); e.innerHTML = ZNAK; e.append("Homelab Pulse"); return e; };
+// Ikonice izbornika
+const IKONE = {
+  pregled: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  poruke: '<path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12Z"/><path d="M9 10.5h8M9 14h5"/>',
+  brojke: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
+  uskoro: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  novosti: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2Z"/><path d="M17 9h3v9a2 2 0 0 1-2 2M8 9h5M8 13h5M8 16h3"/>',
+  obavijesti: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4Z"/><path d="M10 21h4"/>',
+  zahtjevi: '<path d="M3 13l3-8h12l3 8v6H3Z"/><path d="M3 13h5l1.5 3h5L16 13h5"/>',
+  postavke: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
+  odjava: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>' };
+function ikona(oznaka, k, ime, svojstva) {
+  const e = h(oznaka, { "aria-label": ime, "data-ime": ime, ...svojstva });
+  e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IKONE[k]}</svg>`;
+  return e;
+}
+const marka = () => { const e = h("div.marka"); e.innerHTML = ZNAK; e.append(h("span", {}, "Homelab Pulse")); return e; };
 
 function javi(tekst, lose) {
   const e = h("div.staklo" + (lose ? ".lose" : ""), {}, tekst);
@@ -71,13 +87,13 @@ function promjena() { const t = document.querySelector(".traka"); if (t) t.hidde
 
 function crtaj() {
   const gumbi = Object.entries(KARTICE).map(([k, ime]) =>
-    h("button", { onclick: () => { kartica = k; crtaj(); scrollTo(0, 0); }, ...(k === kartica ? { "aria-current": "page" } : {}) }, ime));
+    ikona("button", k, ime, { onclick: () => { kartica = k; crtaj(); scrollTo(0, 0); }, ...(k === kartica ? { "aria-current": "page" } : {}) }));
   const spremi = h("button.gumb.glavni", { onclick: () => uz(spremi, async () => {
     await api("postavke", P); izvorno = JSON.stringify(P); promjena();
     javi("Spremljeno. Bot se ponovno pokreće."); await cekajBota(); }) }, "Spremi");
   app.replaceChildren(h("div.okvir", {},
     h("aside.staklo", {}, marka(), h("nav", { "aria-label": "Kartice" }, gumbi),
-      h("div.odjava", {}, h("button.gumb.mali", { onclick: async () => { await api("odjava", {}); prijava(); } }, "Odjava"))),
+      h("div.odjava", {}, ikona("button.gumb.mali", "odjava", "Odjava", { onclick: async () => { await api("odjava", {}); prijava(); } }))),
     h("main", {}, h("div.vrh", {}, h("h1", {}, KARTICE[kartica]), h("div", { id: "znacka" })), h("div", { id: "sadrzaj", style: "display:grid;gap:18px" }))),
     h("div.traka.staklo", { hidden: !izmijenjeno() }, "Nespremljene promjene",
       h("button.gumb", { onclick: () => { P = JSON.parse(izvorno); crtaj(); } }, "Odbaci"), spremi));
@@ -96,8 +112,9 @@ function osvjeziStanje() {
   const z = document.getElementById("znacka");
   if (!z || !stanje) return;
   const dobro = bitiUredu();
-  const n = stanje.zatrazeno;
-  z.replaceChildren(...(n ? [["Zatraženo filmova", n.movie], ["Zatraženo serija", n.tv]].map(([ime, koliko]) =>
+  const n = stanje.zatrazeno, d = stanje.dodano;
+  z.replaceChildren(...(d ? [h("span.znacka.staklo", { title: "Radarr i Sonarr, od ponedjeljka u ponoć. Bez onoga što je u međuvremenu obrisano." },
+    `Dodano u ovom tjednu: ${["movie" in d && `filmova ${d.movie}`, "tv" in d && `serija ${d.tv}`].filter(Boolean).join(", ")}`)] : []), ...(n ? [["Zatraženo filmova", n.movie], ["Zatraženo serija", n.tv]].map(([ime, koliko]) =>
     h("span.znacka.staklo", { title: "Preko Discorda" }, `${ime}: ${koliko}`)) : []),
     h("span.znacka.staklo", {}, h("span.tocka" + (dobro ? "" : ".lose")),
     !stanje.bot ? "Bot ne odgovara" : !dobro ? "Bot kasni" : stanje.krug ? `Bot radi, osvježeno u ${sat(stanje.krug)}` : "Bot se pokreće"));

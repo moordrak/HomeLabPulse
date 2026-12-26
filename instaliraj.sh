@@ -19,7 +19,7 @@ if [ ! -f /etc/homelab-pulse/web.env ]; then
     [[ $host =~ ^[0-9a-fA-F.:]+$ && $proxy =~ ^[0-9a-fA-F.:,]+$ ]] || { echo "Adresa nije u dobrom obliku."; exit 1; }
     printf 'PULSE_WEB_HOST=%s\nPULSE_WEB_DOPUSTENI=%s\n' "$host" "$proxy" > /etc/homelab-pulse/web.env
 fi
-$O/venv/bin/python -B -m unittest test_pulse test_novosti test_postavke test_web test_obavijesti test_zahtjevi 2>&1 | tail -3
+$O/venv/bin/python -B -m unittest test_pulse test_novosti test_postavke test_web test_obavijesti test_zahtjevi test_lokalno 2>&1 | tail -3
 id pulseweb >/dev/null 2>&1 || useradd --system --home-dir $W --no-create-home --shell /usr/sbin/nologin pulseweb
 install -d -m 755 -o pulseweb -g pulseweb $W
 if [ ! -f $W/postavke.json ]; then
