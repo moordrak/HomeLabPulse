@@ -4,6 +4,7 @@ import html
 import io
 import json
 import logging
+import random
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -220,6 +221,27 @@ class Novosti:
                 redci.append(f"**{discord.utils.escape_markdown(naslov[:150])}**" + (f" · {tekst[:100]}" if vrsta == "Episode" else "") + f" · <t:{kada}:R>")
             kartice.append(discord.Embed(title=f"Zadnje dodano: {ime}", description="\n".join(redci) or "Nema ničega.", colour=0xAA5CC3))
         return kartice
+
+    async def preporuka(self, http, vrsta=None):
+        """Za naredbu /preporuka: (kartice, slike) s jednim nasumičnim, dobro ocijenjenim naslovom."""
+        vrste = [vrsta] if vrsta else random.sample(["Movie", "Series"], 2)
+        for v in vrste:
+            for ocjena in ({"minCommunityRating": "6.5"}, {}):  # ako ništa nema ocjenu, bilo koji naslov
+                if not (stavke := await self.stavke(http, IncludeItemTypes=v, SortBy="Random", Limit="30", Fields="Path,Overview,Genres", **ocjena)):
+                    continue
+                n = stavke[0]
+                podaci = [f"⭐ {n['CommunityRating']:.1f}" if n.get("CommunityRating") else None,
+                          f"{int(n['RunTimeTicks'] / 600_000_000)} min" if v == "Movie" and n.get("RunTimeTicks") else None,
+                          ", ".join(n.get("Genres", [])[:3])]
+                e = discord.Embed(title=f"{'🎬' if v == 'Movie' else '📺'} {n['Name'][:200]}" + (f" ({n['ProductionYear']})" if n.get("ProductionYear") else ""),
+                                  description=f"{' · '.join(filter(None, podaci))}\n\n{skrati(n.get('Overview'), 500)}".strip(), colour=0xAA5CC3)
+                e.set_footer(text="Za drugi prijedlog ponovi /preporuka")
+                slike = []
+                if slika := await self.slika(http, n["Id"]):
+                    slike.append(discord.File(io.BytesIO(slika), "plakat.jpg"))
+                    e.set_thumbnail(url="attachment://plakat.jpg")
+                return [e], slike
+        return [discord.Embed(description="Nema ničega za preporučiti.", colour=0xAA5CC3)], []
 
     async def jellyfin(self, http, kanali, sada=None):
         sada = sada or datetime.now(timezone.utc)

@@ -303,9 +303,13 @@ class Test(unittest.IsolatedAsyncioTestCase):
         k = discord.Client(intents=discord.Intents.none())
         k.add_dynamic_items(Gumb)
         s = Zahtjevi(k, self.http, self.o, "k", self.mapa / "x.json").naredbe()
-        self.assertEqual(sorted(c.name for c in s.get_commands()), ["disk", "film", "nedavno", "povezi", "sadagleda", "serija", "skida"])
+        self.assertEqual(sorted(c.name for c in s.get_commands()), ["disk", "film", "nedavno", "povezi", "preporuka", "sadagleda", "serija", "skida", "statistika", "status"])
         self.assertIsNone(s.get_command("nedavno").to_dict(s)["default_member_permissions"])
-        for ime in ("disk", "sadagleda", "skida"):
+        for ime in ("nedavno", "preporuka", "statistika"):
+            self.assertIsNone(s.get_command(ime).to_dict(s)["default_member_permissions"])
+        (polje,) = s.get_command("statistika").to_dict(s)["options"]
+        self.assertEqual((polje["name"], polje["required"], [c["name"] for c in polje["choices"]]), ("dana", False, ["7 dana", "30 dana"]))
+        for ime in ("disk", "sadagleda", "skida", "status"):
             self.assertTrue(s.get_command(ime).to_dict(s)["default_member_permissions"])
         self.assertEqual(s.get_command("povezi").to_dict(s)["default_member_permissions"], discord.Permissions(manage_guild=True).value)
         self.assertEqual(zh.gumbi(("odobri", 3)).children[0].item.custom_id, "pulse:odobri:3")
@@ -326,6 +330,16 @@ class Test(unittest.IsolatedAsyncioTestCase):
             i = klik(ADMIN)
             await s.get_command(ime).callback(i)
             self.assertEqual([(p.kwargs["ephemeral"], p.kwargs["embeds"][0].title) for p in i.followup.send.await_args_list], [(True, ime)])
+        # izbor stiže do pregleda, a uz njega i je li to vlasnik
+        self.z.pregledi["statistika"].reset_mock()
+        await s.get_command("statistika").callback(klik(ANA), "30 dana")
+        await s.get_command("statistika").callback(klik(ADMIN))
+        self.assertEqual([p.args for p in self.z.pregledi["statistika"].await_args_list], [(30, False), (7, True)])
+        self.z.pregledi["preporuka"].return_value = ([discord.Embed(title="x")], ["slika"])
+        i = klik(ANA)
+        await s.get_command("preporuka").callback(i, "Serija")
+        self.assertEqual(self.z.pregledi["preporuka"].await_args.args, ("Series", False))
+        self.assertEqual(i.followup.send.await_args.kwargs["files"], ["slika"])
         await k.close()
 
     def test_postavke(self):

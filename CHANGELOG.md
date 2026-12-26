@@ -9,7 +9,7 @@ Novi izgled stranice.
 - Diskovi na Pregledu pišu koliko je slobodno.
 - Kartica Informacije s popisom svih naredbi bota.
 - Manja zaobljenja i oznaka verzije ispod znaka.
-- Nove naredbe: `/sadagleda`, `/skida` i `/disk` za vlasnika, `/nedavno` za sve.
+- Nove naredbe za sve: `/nedavno`, `/preporuka` i `/statistika`. Za vlasnika: `/status`, `/sadagleda`, `/skida` i `/disk`.
 
 ## v1.0.0
 

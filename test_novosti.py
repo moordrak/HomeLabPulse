@@ -126,6 +126,16 @@ class Test(unittest.IsolatedAsyncioTestCase):
         self.assertIn("**📺 Bogu** · Sezona 1, epizode 1–2 · <t:", serije.description)
         self.assertEqual(self.kanal.poslano, [])
 
+    async def test_preporuka(self):
+        self.stavke = [film("Popis", prije(hours=1), Path="/drugo/P.mkv"),
+                       film("Dina", prije(hours=1), Path="/filmovi/D.mkv", CommunityRating=8.04, RunTimeTicks=155 * 600_000_000, Genres=["Drama", "SF"])]
+        b = self.bot(samo_mape=["/filmovi/"])
+        (e,), slike = await b.preporuka(self.http, "Movie")
+        self.assertEqual((e.title, e.description, len(slike)), ("🎬 Dina (2026)", "⭐ 8.0 · 155 min · Drama, SF\n\nOpis Dina", 1))
+        self.stavke = []
+        (e,), slike = await b.preporuka(self.http)
+        self.assertEqual((e.description, slike), ("Nema ničega za preporučiti.", []))
+
     async def test_bolja_kopija_nije_novost(self):
         await self.jf()
         self.stavke += [film("Stari film", prije(hours=1), "1", Id="b"), epizoda("Stick", 2, 8, prije(hours=1))]

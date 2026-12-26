@@ -6,6 +6,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import aiohttp
@@ -15,7 +16,7 @@ import postavke as pst
 from lokalno import Greske, Lokalno
 from novosti import Novosti
 from obavijesti import Obavijesti, kartica_uzivo
-from zahtjevi import Gumb, Zahtjevi
+from zahtjevi import PREGLEDI, Gumb, Zahtjevi
 
 log = logging.getLogger("pulse")
 RAZMAK_IMENA = 330
@@ -310,6 +311,75 @@ async def tko_gleda(http, serveri, tajne):
     return kartice
 
 
+def mnozina(n, jedan, dva, pet):
+    """1 sat, 2 sata, 5 sati, 11 sati, 21 sat"""
+    n = int(n)
+    return f"{n} " + (pet if n % 100 in (11, 12, 13, 14) or n % 10 not in (1, 2, 3, 4) else jedan if n % 10 == 1 else dva)
+
+
+def sati(sekunde):
+    return f"{int(sekunde) // 3600} h" if sekunde >= 3600 else f"{int(sekunde) // 60} min"
+
+
+async def statistika(http, serveri, tajne, dana, s_imenima):
+    """Kartica za naredbu /statistika, iz dodatka Playback Reporting na prvom serveru koji odgovori.
+    Serveri se ne zbrajaju, jer pričuvni ima iste zapise. Imena osoba idu samo uz s_imenima."""
+    sada, razlog = datetime.now().astimezone(), "Nema API ključa za Jellyfin."
+    upit = {"days": str(dana), "endDate": str(sada.date()), "timezoneOffset": str(int(sada.utcoffset().total_seconds() // 3600))}
+    for s in serveri:
+        if not (kljuc := tajne.get(s["ime"] + "_JELLYFIN_KEY")):
+            continue
+        osnova, zaglavlje = s["jellyfin"].rstrip("/") + "/user_usage_stats/", {"Authorization": f'MediaBrowser Token="{kljuc}"'}
+        try:
+            osobe, serije, filmovi = await asyncio.gather(*(
+                dohvati(http, osnova + x, params=upit, headers=zaglavlje) for x in ("user_activity", "GetTvShowsReport", "MoviesReport")))
+        except Exception as e:
+            log.warning("%s, statistika: %s %s", s["ime"], type(e).__name__, getattr(e, "status", ""))
+            razlog = "Podaci nisu dostupni. Jellyfin ne odgovara ili nema dodatak Playback Reporting."
+            continue
+
+        def red(zapisi, ime, koliko, vrijeme):  # neki zapisi imaju negativno trajanje, to je greška dodatka
+            return [(discord.utils.escape_markdown(str(z.get(ime) or "?")[:80]), int(z.get(koliko) or 0), max(0, int(z.get(vrijeme) or 0))) for z in zapisi]
+        osobe, serije, filmovi = red(osobe, "user_name", "total_count", "total_time"), red(serije, "label", "count", "time"), red(filmovi, "label", "count", "time")
+        gledanja = sum(n for _, n, _ in osobe)
+        e = discord.Embed(title=f"📊 Statistika gledanja, zadnjih {dana} dana", colour=0xFFB84D, description="Nitko nije ništa gledao." if not gledanja else
+                          f"{mnozina(len(osobe), 'osoba', 'osobe', 'osoba')}, {mnozina(gledanja, 'gledanje', 'gledanja', 'gledanja')}, "
+                          f"{mnozina(sum(t for *_, t in osobe) // 3600, 'sat', 'sata', 'sati')}")
+
+        def popis(naslov, zapisi, po, opis):
+            if zapisi:
+                e.add_field(name=naslov, inline=False, value="\n".join(
+                    f"{n}. **{z[0]}** · {opis(z)}" for n, z in enumerate(sorted(zapisi, key=po, reverse=True)[:5], 1)))
+        broj_gledanja = lambda z: mnozina(z[1], "gledanje", "gledanja", "gledanja")
+        if s_imenima:
+            popis("👤 Tko je najviše gledao", osobe, lambda z: z[2], lambda z: f"{sati(z[2])}, {broj_gledanja(z)}")
+        popis("📺 Najgledanije serije", serije, lambda z: z[2], lambda z: sati(z[2]))
+        popis("🎬 Najgledaniji filmovi", filmovi, lambda z: (z[1], z[2]), broj_gledanja)
+        e.set_footer(text=f"Prema Playback Reportingu na {s['ime']}")
+        return [e]
+    return [discord.Embed(description=razlog, colour=ZUTA)]
+
+
+async def status(http, postavke, tajne):
+    """Kartica za naredbu /status. Sve se provjerava u trenutku kad je netko pokrene."""
+    grupe = postavke.get("grupa", [])
+    stanja, usluge = await asyncio.gather(
+        asyncio.gather(*(ocitaj(http, s, tajne) for s in postavke["server"])),
+        asyncio.gather(*(ocitaj_grupu(http, g) for g in grupe)))
+    pale = [st.ime for st in stanja if not st.jellyfin_radi] + [i for u in usluge for i, radi in u.items() if not radi]
+    e = discord.Embed(title=f"🔴 Ne radi: {', '.join(pale)}"[:250] if pale else "🟢 Sve radi", colour=CRVENA if pale else ZELENA)
+    for st in stanja:
+        dijelovi = [f"Jellyfin {st.verzija or 'radi'}" if st.jellyfin_radi else "Jellyfin ne odgovara"]
+        if st.gleda is not None:
+            dijelovi.append(f"gleda {st.gleda}")
+        dijelovi.append(f"stroj radi {st.uptime}" if st.glances_radi else "nema podataka o stroju")
+        e.add_field(name=f"{'🟢' if st.jellyfin_radi else '🔴'} {st.ime}", value=" · ".join(dijelovi), inline=False)
+    for g, u in zip(grupe, usluge):
+        e.add_field(name=g["ime"], inline=False, value="\n".join(
+            f"🟢 {i}" if radi else f"🔴 **{i}** ne odgovara" for i, radi in u.items())[:1000] or "Nema usluga.")
+    return [e]
+
+
 def kartice_diskova(pregled):
     """Za naredbu /disk, iz zadnjeg očitanja."""
     kartice = []
@@ -499,8 +569,15 @@ class Klijent(discord.Client):
             if self.novosti:
                 return await self.novosti.nedavno(self.http_zahtjevi)
             return [discord.Embed(description="Novosti nisu podešene.", colour=ZUTA)]
+
+        async def preporuka(vrsta, _):
+            if self.novosti:
+                return await self.novosti.preporuka(self.http_zahtjevi, vrsta)
+            return await nedavno()
         z.pregledi = {"sadagleda": lambda: tko_gleda(self.http_zahtjevi, self.pulse.postavke["server"], os.environ),
-                      "disk": disk, "skida": skida, "nedavno": nedavno}
+                      "disk": disk, "skida": skida, "nedavno": nedavno, "preporuka": preporuka,
+                      "status": lambda: status(self.http_zahtjevi, self.pulse.postavke, os.environ),
+                      "statistika": lambda dana, je_vlasnik: statistika(self.http_zahtjevi, self.pulse.postavke["server"], os.environ, dana, je_vlasnik)}
         self.add_dynamic_items(Gumb)
         if self.lokalno:
             self.lokalno.zahtjevi = z

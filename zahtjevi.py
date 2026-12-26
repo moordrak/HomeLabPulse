@@ -26,7 +26,12 @@ CEKA, ODOBREN, ODBIJEN, NEUSPIO, GOTOV = 1, 2, 3, 4, 5  # stanje zahtjeva u Seer
 NEMA, STIGLO, OBRISANO = (1, None), 5, 7  # stanje naslova u Seerru
 STANJA = {2: "🕓 Čeka odobrenje", 3: "⬇️ Zatraženo, skida se", 4: "🟡 Dio je već na serveru", 5: "✅ Već je na serveru", 6: "🚫 Blokirano u Seerru"}
 PREGLEDI = {"sadagleda": ("Tko trenutačno gleda i što", False), "skida": ("Što se upravo skida i koliko je ostalo", False),
-            "disk": ("Koliko je mjesta ostalo na diskovima", False), "nedavno": ("Zadnje dodani filmovi i serije", True)}  # True = smiju svi
+            "disk": ("Koliko je mjesta ostalo na diskovima", False), "nedavno": ("Zadnje dodani filmovi i serije", True),
+            "preporuka": ("Predloži nešto za gledanje", True), "statistika": ("Što se najviše gledalo", True),
+            "status": ("Rade li serveri i usluge", False)}  # True = smiju svi
+# Naredbe s izborom: (ime polja, opis, {ponuđeno: vrijednost}, vrijednost bez izbora)
+IZBORI = {"statistika": ("dana", "Za koliko zadnjih dana, inače 7", {"7 dana": 7, "30 dana": 30}, 7),
+          "preporuka": ("vrsta", "Film ili serija, inače bilo što", {"Film": "Movie", "Serija": "Series"}, None)}
 SMIJE_ODMAH = {"movie": 2 | 16 | 128 | 256, "tv": 2 | 16 | 128 | 512}  # prava u Seerru kojima zahtjev prolazi bez odobrenja
 
 
@@ -342,12 +347,26 @@ class Zahtjevi:
 
     def pregled(self, ime, opis, svima):
         """Naredba koja samo pokaže podatke. Odgovor vidi samo onaj tko ju je pokrenuo."""
-        async def naredba(i: discord.Interaction):
+        async def pokazi(i, *izbor):
             await i.response.defer(ephemeral=True, thinking=True)
-            if not svima and i.user.id != await self.vlasnik():
+            je_vlasnik = i.user.id == await self.vlasnik()
+            if not svima and not je_vlasnik:
                 raise Greska("To može samo administrator.")
-            for poruka in u_poruke(await self.pregledi[ime]()):
-                await i.followup.send(embeds=poruka, ephemeral=True)
+            r = await self.pregledi[ime](*izbor, *([je_vlasnik] if izbor else []))
+            kartice, slike = r if isinstance(r, tuple) else (r, [])  # slike pripadaju prvoj poruci
+            for n, poruka in enumerate(u_poruke(kartice)):
+                await i.followup.send(embeds=poruka, ephemeral=True, **({"files": slike} if slike and not n else {}))
+        if ime in IZBORI:
+            polje, objasnjenje, ponuda, inace = IZBORI[ime]
+
+            @app_commands.rename(izbor=polje)
+            @app_commands.describe(izbor=objasnjenje)
+            @app_commands.choices(izbor=[app_commands.Choice(name=k, value=k) for k in ponuda])
+            async def naredba(i: discord.Interaction, izbor: str = ""):
+                await pokazi(i, ponuda.get(izbor, inace))
+        else:
+            async def naredba(i: discord.Interaction):
+                await pokazi(i)
         if not svima:
             naredba = app_commands.default_permissions(manage_guild=True)(naredba)
         return app_commands.Command(name=ime, description=opis, callback=naredba)

@@ -143,6 +143,34 @@ class Test(unittest.IsolatedAsyncioTestCase):
         self.server["jellyfin"] = "http://127.0.0.1:1"
         self.assertEqual((await pulse.tko_gleda(self.http, [self.server], self.tajne))[0].description, "Jellyfin ne odgovara.")
 
+    async def test_statistika(self):
+        odgovori = {"user_activity": [{"user_name": "Ana", "total_count": 1, "total_time": 7300}, {"user_name": "Iv_o", "total_count": 21, "total_time": 90000},
+                                      {"user_name": "Zlo", "total_count": 2, "total_time": -5000}],
+                    "GetTvShowsReport": [{"label": "Kratka", "count": 9, "time": 1200}, {"label": "Duga", "count": 1, "time": 80000}],
+                    "MoviesReport": [{"label": f"Film {n}", "count": n, "time": 60} for n in range(1, 8)]}
+        dohvati = mock.AsyncMock(side_effect=lambda http, url, **k: odgovori[url.rsplit("/", 1)[1]])
+        with mock.patch.object(pulse, "dohvati", dohvati):
+            (sve,), (bez,) = [await pulse.statistika(self.http, [self.server, {"ime": "Drugi", "jellyfin": "x"}], {**self.tajne, "Drugi_JELLYFIN_KEY": "k"}, 30, x) for x in (True, False)]
+        self.assertEqual(dohvati.await_count, 6)  # drugi server se ne zbraja
+        self.assertEqual(dohvati.await_args.kwargs["params"]["days"], "30")
+        self.assertEqual((sve.description, bez.description), ("3 osobe, 24 gledanja, 27 sati",) * 2)
+        self.assertEqual(sve.fields[0].value, "1. **Iv\\_o** · 25 h, 21 gledanje\n2. **Ana** · 2 h, 1 gledanje\n3. **Zlo** · 0 min, 2 gledanja")
+        self.assertEqual([f.name for f in bez.fields], ["📺 Najgledanije serije", "🎬 Najgledaniji filmovi"])
+        self.assertFalse(any(ime in str(bez.to_dict()) for ime in ("Ana", "Iv", "Zlo")))
+        self.assertEqual(bez.fields[0].value, "1. **Duga** · 22 h\n2. **Kratka** · 20 min")
+        self.assertEqual((bez.fields[1].value.count("\n"), bez.fields[1].value.split("\n")[0]), (4, "1. **Film 7** · 7 gledanja"))
+        self.assertIn("Playback Reporting", (await pulse.statistika(self.http, [self.server], self.tajne, 7, True))[0].description)
+        self.assertIn("ključa", (await pulse.statistika(self.http, [self.server], {}, 7, True))[0].description)
+
+    async def test_status(self):
+        p = {"server": [self.server], "grupa": [self.grupa]}
+        (e,) = await pulse.status(self.http, p, self.tajne)
+        self.assertEqual((e.title, e.fields[1].value), ("🟢 Sve radi", "🟢 Sonarr\n🟢 Radarr"))
+        self.assertIn("Jellyfin 12.4.0 · gleda", e.fields[0].value)
+        self.jf_radi = self.sonarr_radi = False
+        (e,) = await pulse.status(self.http, p, self.tajne)
+        self.assertEqual((e.title, e.colour.value), (f"🔴 Ne radi: {self.server['ime']}, Sonarr", pulse.CRVENA))
+
     async def test_naredbe_za_pregled(self):
         self.assertIn("Prvo očitanje", pulse.kartice_diskova([])[0].description)
         await self.bot.krug(self.http, self.kanal)
@@ -155,11 +183,12 @@ class Test(unittest.IsolatedAsyncioTestCase):
             Z.side_effect = lambda *a: napravljen.append(pulse.Zahtjevi._mock_wraps(*a)) or napravljen[0]
             await c.pokreni_zahtjeve()
         z = napravljen[0].pregledi
-        self.assertEqual(set(z), {"sadagleda", "disk", "skida", "nedavno"})
+        self.assertEqual(set(z), set(pulse.PREGLEDI))
         self.assertIn("Nema podataka", (await z["skida"]())[0].description)
         c.obavijesti = SimpleNamespace(izvori=[("seedbox", [], 0)])
         self.assertEqual((await z["skida"]())[0].description, "Trenutačno se ništa ne skida.")
         self.assertIn("nisu podešene", (await z["nedavno"]())[0].description)
+        self.assertIn("nisu podešene", (await z["preporuka"](None, False))[0].description)
         await c.close()
 
     async def test_bez_glancesa_je_zuto(self):
