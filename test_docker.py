@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,12 @@ d = importlib.util.module_from_spec(s)
 s.loader.exec_module(d)
 ENV = {"PULSE_LOZINKA": "dobra lozinka", "DISCORD_TOKEN": "t" * 60, "KANAL_ID": "1" * 18, "JELLYFIN_IME": "Kino",
        "JELLYFIN_ADRESA": "http://192.0.2.11:8096", "JELLYFIN_KLJUC": "k" * 32, "GLANCES_ADRESA": "http://192.0.2.11:61208"}
+
+
+class Verzija(unittest.TestCase):
+    def test_ista_na_stranici_i_u_popisu_promjena(self):
+        citaj = lambda *p: Path(__file__).parent.joinpath(*p).read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'VERZIJA = "(.+?)"', citaj("web", "app.js"))[1], re.search(r"^## v(\S+)$", citaj("CHANGELOG.md"), re.M)[1])
 
 
 class Test(unittest.TestCase):

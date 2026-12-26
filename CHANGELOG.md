@@ -1,0 +1,15 @@
+# Promjene
+
+## v2.0.0
+
+Novi izgled stranice.
+
+- Izbornik su ikonice. Na računalu se ime pokaže kad mišem prijeđeš preko ikonice, a na mobitelu sve stanu u jedan red.
+- Brojčanik dodanih filmova i serija iz Radarra i Sonarra, za 24 sata, 3 dana, 7 dana, mjesec dana ili ukupno.
+- Diskovi na Pregledu pišu koliko je slobodno.
+- Manja zaobljenja i oznaka verzije ispod znaka.
+- Nove naredbe: `/sadagleda`, `/skida` i `/disk` za vlasnika, `/nedavno` za sve.
+
+## v1.0.0
+
+Prva javna verzija, s dopunama od 25. 12. 2026.: obavijesti, kanal uskoro i skidalica navode sve naslove.

@@ -1,4 +1,5 @@
 "use strict";
+const VERZIJA = "2.0.0";
 const app = document.getElementById("app");
 const ZNAK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17h7l3-9 5 16 3-7h8" fill="none" stroke="#ffb84d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const KARTICE = { pregled: "Pregled", poruke: "Poruke", brojke: "Brojke", uskoro: "Uskoro", novosti: "Novosti", obavijesti: "Obavijesti", zahtjevi: "Zahtjevi", postavke: "Postavke" };
@@ -33,7 +34,7 @@ function ikona(oznaka, k, ime, svojstva) {
   e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IKONE[k]}</svg>`;
   return e;
 }
-const marka = () => { const e = h("div.marka"); e.innerHTML = ZNAK; e.append(h("span", {}, "Homelab Pulse")); return e; };
+const marka = () => { const e = h("div.marka"); e.innerHTML = ZNAK; e.append(h("span", {}, "Homelab Pulse"), h("small", {}, "v" + VERZIJA)); return e; };
 
 function javi(tekst, lose) {
   const e = h("div.staklo" + (lose ? ".lose" : ""), {}, tekst);
