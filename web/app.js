@@ -108,6 +108,10 @@ async function ucitajStanje() {
   if (kartica === "pregled" && document.getElementById("sadrzaj")) osvjeziSadrzaj();
 }
 const bitiUredu = () => stanje?.bot && (stanje.krug ? stanje.sada - stanje.krug < P.interval_s * 3 + 60 : stanje.sada - stanje.pokrenut < 90);
+function slobodno(zauzeto, ukupno) {
+  const [s, u] = [gb(ukupno - zauzeto), gb(ukupno)], mjera_ = u.slice(-3);
+  return `slobodno ${s.endsWith(mjera_) ? s.slice(0, -3) : s} od ${u}`;  // ista mjera samo jednom, da stane u karticu
+}
 const RAZDOBLJA = { 1: "24 sata", 3: "3 dana", 7: "7 dana", 30: "mjesec dana", sve: "ukupno" };
 function znackaDodano() {
   let odabir = "7";
@@ -174,7 +178,7 @@ const STRANICE = {
           mjera("Procesor", `${s.cpu.toFixed(0)} %` + (s.temp != null ? ` · ${s.temp.toFixed(0)} °C` : ""), s.cpu),
           mjera("Memorija", `${gb(s.ram[0])} od ${gb(s.ram[1])}`, 100 * s.ram[0] / s.ram[1]),
           ...s.gpu.map(g => mjera(g[0].replace("NVIDIA GeForce ", ""), `${g[1] ?? "?"} %` + (g[3] != null ? ` · ${g[3]} °C` : ""), g[1])),
-          ...s.diskovi.map(d => mjera(d[0][0].toUpperCase() + d[0].slice(1), `${gb(d[1])} od ${gb(d[2])}`, 100 * d[1] / d[2])),
+          ...s.diskovi.map(d => mjera(d[0][0].toUpperCase() + d[0].slice(1), slobodno(d[1], d[2]), 100 * d[1] / d[2])),
           mjera("Radi", s.uptime || "?")]));
     return [
       h("div.mreza", {}, uredaji.length ? uredaji : h("p.tiho", {}, stanje.bot ? "Prvo očitanje stiže za nekoliko sekundi." : "Bot ne odgovara, pa nema očitanja.")),
